@@ -106,7 +106,10 @@ Está hecha en Rust, con [idevice](https://github.com/jkcoxson/idevice) para hab
   NSIS.
 - `tests/iphone_simulado.py` simula un iPhone para probar la app entera sin tener uno.
 
-Las licencias de las bibliotecas que lleva dentro se instalan con la app, en `Licencias.txt`.
+## Licencia
+
+El código de iRob Screen tiene licencia [MIT](LICENSE). Las bibliotecas que lleva dentro tienen las suyas: se instalan con la
+app, en `Licencias.txt`.
 
 ---
 

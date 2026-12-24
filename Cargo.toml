@@ -2,6 +2,7 @@
 name = "espejo-iphone"
 version = "1.8.2"
 edition = "2024"
+license = "MIT"
 description = "Ver y controlar un iPhone o iPad desde Windows por USB"
 publish = false
 
