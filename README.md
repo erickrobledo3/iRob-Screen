@@ -47,7 +47,7 @@ Se ve solo el dispositivo, con sus esquinas y su sombra. Los botones salen al ac
 
 - **Abajo:** inicio, apps, bloquear, volumen, Siri, notificaciones, centro de control, girar,
   captura, sonido, fotos y parar.
-- **Arriba:** el nombre, del que se arrastra para mover la ventana; más pequeño, más grande, abrir otro dispositivo,
+- **Arriba:** el nombre, del que se arrastra para mover la ventana, y si va por USB o por Wi-Fi; más pequeño, más grande, abrir otro dispositivo,
   minimizar y cerrar. También se cierra con Alt+F4.
 
 Con «más grande» se llega a ocupar todo el alto de la pantalla; entonces los botones salen encima al llevar el ratón al
@@ -86,6 +86,9 @@ estropearía. Las que solo están en iCloud no aparecen hasta que se descargan e
 - **iOS 17.4 a 26:** necesita WebDriverAgent, que la propia app ayuda a instalar. Sin sonido. Sin probar en un aparato real.
 
 ## Si algo falla
+
+Si se ve a tirones, usa el cable: por Wi-Fi las imágenes llegan a golpes, y la app tiene que esperar un poco para emparejarlas.
+Arriba, junto al nombre, dice por dónde va.
 
 El registro está en `%LOCALAPPDATA%\iRobScreen\registro.txt`.
 

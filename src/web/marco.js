@@ -7,7 +7,7 @@ const Marco = (() => {
   const barra = document.createElement('header');
   barra.id = 'barra';
   barra.className = 'flota';
-  barra.innerHTML = `<b></b>
+  barra.innerHTML = `<b></b><small></small>
     <button id="menos" title="Más pequeño">${icono('M5 12h14')}</button>
     <button id="mas" title="Más grande">${icono('M5 12h14M12 5v14')}</button>
     <button id="otra" title="Abrir otro dispositivo en otra ventana">${icono('M10 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v5M17 13v8M13 17h8')}</button>
@@ -209,7 +209,7 @@ const Marco = (() => {
       intentos = 0;
       redimensionar();
     },
-    titulo(t) { barra.querySelector('b').textContent = document.title = t; },
+    titulo(t, via = '') { barra.querySelector('b').textContent = document.title = t; barra.querySelector('small').textContent = via; },
     /** La barra de arriba siempre a la vista. */
     fijar() { fija = true; boton('otra').hidden = true; sacar(barra); },
     /** Redondeo de cada aparato: los iPhone con botón de inicio no lo tienen, y el del iPad es pequeño. */

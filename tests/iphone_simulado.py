@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import plistlib
+import random
 import signal
 import socket
 import ssl
@@ -616,6 +617,7 @@ class Medio(asyncio.DatagramProtocol):
         self.ssrc, self.ssrc_pc = 0x11110000 | self.puerto, 0x22220000 | self.puerto
         self.sec, self.enviados, self.ultimo_rr = 65500, 0, time.monotonic()
         self.pedir_clave = False
+        self.retenidos = []
 
     def recibido(self):
         with suppress(BlockingIOError):
@@ -641,17 +643,33 @@ class Medio(asyncio.DatagramProtocol):
         if self.tipo == "video" and self.s.op.perder and self.enviados % self.s.op.perder == 0:
             return
         pt = (100 if self.tipo == "video" else 101) | (0x80 if marca else 0)
+        paquete = struct.pack(">BBHII", 0x80, pt, self.sec, ts, self.ssrc) + carga
+        if self.tipo == "video" and self.s.op.golpes:
+            self.retenidos.append(paquete)
+            return
         with suppress(BlockingIOError, OSError):
-            self.socket.sendto(struct.pack(">BBHII", 0x80, pt, self.sec, ts, self.ssrc) + carga, self.destino)
+            self.socket.sendto(paquete, self.destino)
+
+    async def soltar(self):
+        """Hace de Wi-Fi mala: retiene lo enviado y lo suelta todo junto."""
+        while True:
+            await asyncio.sleep(random.choice([0.005, 0.01, 0.015, 0.02, 0.045, 0.07]))
+            ahora, self.retenidos = self.retenidos, []
+            for i, paquete in enumerate(ahora):
+                with suppress(BlockingIOError, OSError):
+                    self.socket.sendto(paquete, self.destino)
+                if i % 40 == 39:
+                    await asyncio.sleep(0)
 
     async def emitir(self):
         bucle = asyncio.get_running_loop()
         bucle.add_reader(self.socket, self.recibido)
-        latido = asyncio.create_task(self.latir())
+        latido, soltar = asyncio.create_task(self.latir()), asyncio.create_task(self.soltar())
         try:
             await (self.video() if self.tipo == "video" else self.audio())
         finally:
             latido.cancel()
+            soltar.cancel()
             bucle.remove_reader(self.socket)
             self.socket.close()
             self.s.anotar(f"fin {self.tipo}", {"enviados": self.enviados})
@@ -832,6 +850,7 @@ if __name__ == "__main__":
     a.add_argument("--version", default="27.2.1")
     a.add_argument("--video")
     a.add_argument("--audio")
+    a.add_argument("--golpes", action="store_true", help="el vídeo llega a golpes, como por una Wi-Fi mala")
     a.add_argument("--fps", type=int, default=30)
     a.add_argument("--anotar")
     a.add_argument("--mtu", type=int, default=16000)

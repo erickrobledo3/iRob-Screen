@@ -11,11 +11,13 @@ body{margin:0;overflow:hidden;background:#0d0a10;color:#f5f5f5;color-scheme:dark
 .flota{position:relative;z-index:3;display:flex;align-items:center;background:#1c1c1c;border:2px solid #000;box-shadow:inset 0 0 0 1px #ffffff2b;transition:opacity .16s,transform .22s cubic-bezier(.2,.8,.2,1)}
 .flota.fuera{opacity:0;pointer-events:none}
 #barra{grid-row:1;align-self:start;margin-top:3px;height:42px;border-radius:21px;padding:0 6px 0 18px;gap:2px;cursor:grab;touch-action:none}
-#barra.fuera{transform:translateY(8px)}
+#barra.fuera{transform:translateY(3px)}
 #barra:active{cursor:grabbing}
-#barra b{font-size:14px;font-weight:600;margin-right:14px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#barra small{font-size:12px;color:#ffffff8c;white-space:nowrap;margin:0 12px 0 7px}
+#barra small:empty{margin:0 14px 0 0}
+#barra b{font-size:14px;font-weight:600;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav.flota{grid-row:3;align-self:end;margin-bottom:5px;height:54px;border-radius:27px;padding:0 9px;gap:0}
-nav.fuera{transform:translateY(-8px)}
+nav.fuera{transform:translateY(-3px)}
 .flota button{display:grid;place-items:center;flex:none;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}
 #barra button{width:32px;height:32px}
 .flota button:hover{background:#ffffff1f}

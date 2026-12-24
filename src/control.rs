@@ -1,6 +1,9 @@
 //! Toques, teclado, botones, giro y portapapeles.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use idevice::{
     IdeviceError, RsdService as _,
@@ -33,21 +36,22 @@ const DESCRIPCION_TECLADO: [u8; 68] = [
     0x75, 0x01, 0x91, 0x02, 0x95, 0x01, 0x75, 0x03, 0x91, 0x01, 0xc0,
 ];
 
-/// Reloj de 48 bits que acompaña a cada toque o tecla.
-fn hora() -> [u8; 6] {
-    static INICIO: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    let n = INICIO.get_or_init(std::time::Instant::now).elapsed().as_nanos() as u64 + 1_000_000_000;
+/// Reloj de 48 bits que acompaña a cada toque o tecla. Con él calcula el iPhone la velocidad del dedo, así que tiene que
+/// decir cuándo se hizo el gesto y no cuándo sale de aquí: si la conexión se atasca, salen varios juntos.
+fn hora(cuando: Instant) -> [u8; 6] {
+    static INICIO: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    let n = cuando.duration_since(*INICIO.get_or_init(|| cuando)).as_nanos() as u64 + 1_000_000_000;
     let b = n.to_le_bytes();
     [b[0], b[1], b[2], b[3], b[4], b[5]]
 }
 
-fn informe_toque(x: u16, y: u16, fin: bool) -> Vec<u8> {
+fn informe_toque(x: u16, y: u16, fin: bool, cuando: Instant) -> Vec<u8> {
     let mut b = vec![0; 58];
     b[..4].copy_from_slice(&[0x09, 1, 5, if fin { 0x02 } else { 0xC2 }]);
     b[4..6].copy_from_slice(&x.to_le_bytes());
     b[6..8].copy_from_slice(&y.to_le_bytes());
     b[40] = 2;
-    b[44..50].copy_from_slice(&hora());
+    b[44..50].copy_from_slice(&hora(cuando));
     b
 }
 
@@ -57,7 +61,7 @@ fn informe_teclas(pulsadas: &[u8]) -> Vec<u8> {
     for u in pulsadas.iter().filter(|u| **u < 240) {
         b[1 + *u as usize / 8] |= 1 << (u % 8);
     }
-    b[31..37].copy_from_slice(&hora());
+    b[31..37].copy_from_slice(&hora(Instant::now()));
     b
 }
 
@@ -144,10 +148,10 @@ impl Superficie {
         Ok(self.canal.enviar(peticion(xpc!({ "send": { "_0": informe, "_1": servicio } }))).await?)
     }
 
-    async fn ejecutar(&mut self, e: &Entrada) -> Resultado<()> {
+    async fn ejecutar(&mut self, e: &Entrada, cuando: Instant) -> Resultado<()> {
         match e {
             Entrada::Tocar { x, y, fin } => {
-                self.enviar(self.tactil, informe_toque(*x, *y, *fin)).await
+                self.enviar(self.tactil, informe_toque(*x, *y, *fin, cuando)).await
             }
             Entrada::Teclas { pulsadas } => {
                 let teclado = match self.teclado {
@@ -173,15 +177,15 @@ impl Superficie {
     }
 }
 
-async fn superficies(tunel: &Tunel, mut cola: mpsc::Receiver<Entrada>, pantalla: Option<String>) {
+async fn superficies(tunel: &Tunel, mut cola: mpsc::Receiver<(Instant, Entrada)>, pantalla: Option<String>) {
     let mut abierta: Option<Superficie> = None;
-    while let Some(e) = cola.recv().await {
+    while let Some((cuando, e)) = cola.recv().await {
         for intento in 0..2 {
             if abierta.is_none() {
                 abierta = Superficie::abrir(tunel, pantalla.as_deref()).await.inspect_err(|e| warn!("Sin control: {e:?}")).ok();
             }
             let Some(s) = &mut abierta else { break };
-            match s.ejecutar(&e).await {
+            match s.ejecutar(&e, cuando).await {
                 Ok(()) => break,
                 Err(fallo) => {
                     warn!("Se reabre el control (intento {intento}): {fallo:?}");
@@ -298,7 +302,7 @@ pub async fn atender(tunel: Arc<Tunel>, mut entradas: mpsc::Receiver<Entrada>, e
     let repartir = async {
         while let Some(e) = entradas.recv().await {
             match e {
-                Entrada::Tocar { .. } | Entrada::Teclas { .. } => drop(a_superficie.send(e).await),
+                Entrada::Tocar { .. } | Entrada::Teclas { .. } => drop(a_superficie.send((Instant::now(), e)).await),
                 Entrada::Pegar { .. } | Entrada::Copiar | Entrada::Archivos(_) => drop(a_copias.try_send(e)),
                 _ => drop(a_ordenes.try_send(e)),
             }
@@ -318,11 +322,23 @@ mod pruebas {
 
     #[test]
     fn informes_iguales_a_los_que_acepta_un_iphone_real() {
-        let toque = informe_toque(1000, 2000, false);
+        let toque = informe_toque(1000, 2000, false, Instant::now());
         assert_eq!(toque[..8], [0x09, 1, 5, 0xc2, 0xe8, 3, 0xd0, 7]);
         let teclas = informe_teclas(&[4, 0xE1]);
         assert_eq!(teclas.len(), 39);
         assert_eq!((teclas[1], teclas[1 + 28]), (0x10, 0x02));
+    }
+
+    #[test]
+    fn el_toque_lleva_la_hora_del_gesto() {
+        let t = Instant::now();
+        let hora = |cuando| {
+            let b = informe_toque(0, 0, false, cuando);
+            b[44..50].iter().rev().fold(0u64, |n, b| n << 8 | *b as u64)
+        };
+        // Aunque los dos salgan a la vez.
+        let antes = hora(t + Duration::from_millis(20));
+        assert_eq!(hora(t + Duration::from_millis(28)) - antes, 8_000_000);
     }
 
     #[test]

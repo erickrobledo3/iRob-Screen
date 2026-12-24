@@ -78,6 +78,59 @@ function imagen(clave, datos) {
   catch (e) { console.warn(e); video = null; mandar({t: 'imagen'}); }
 }
 
+// ---------- Ritmo de reproducción ----------
+// Por la red las imágenes llegan a golpes: nada durante 40 ms y luego tres juntas. Cada una trae la hora a la que se
+// capturó, así que se guardan un instante y se enseñan con esa separación. El colchón es el justo para lo irregular que
+// venga la conexión: casi nada por cable.
+const Cola = (() => {
+  const RELOJ = 24, MAXIMO = 90, VENTANA = 6000;  // marcas por milisegundo; lo demás, en milisegundos
+  let cola = [], llegadas = [], colchon = 15, meta = 15, base = 0, marca = null, hora = 0, revisado = 0, bucle = 0;
+  let fotograma = 0, periodo = 16, seguido = false;
+  function vaciar() { cola = []; }
+  function revisar(ahora) {
+    revisado = ahora;
+    llegadas = llegadas.filter(l => ahora - l.t < VENTANA);
+    base = Math.min(...llegadas.map(l => l.aqui));
+    if (llegadas.length < 20) return;
+    // Lo irregular de la conexión se mide a la entrada del programa: aquí influye también lo ocupada que esté la página.
+    const d = llegadas.map(l => l.alli).sort((a, b) => a - b);
+    meta = Math.min(MAXIMO, d[Math.floor((d.length - 1) * .97)] - d[0] + 3);
+  }
+  function llega(clave, m, llegada, datos) {
+    const ahora = performance.now();
+    if (marca !== null) {
+      const paso = (m - marca | 0) / RELOJ;
+      // Un salto raro es otra sesión del dispositivo.
+      if (Math.abs(paso) > 60000) { cola = []; llegadas = []; } else hora += paso;
+    }
+    marca = m;
+    const l = {t: ahora, aqui: ahora - hora, alli: llegada / 10 - hora};
+    if (!llegadas.length || l.aqui < base) base = l.aqui;
+    llegadas.push(l);
+    if (ahora - revisado > 250) revisar(ahora);
+    // Se ajusta poco a poco, para que no se note. Crece antes de lo que mengua.
+    colchon += Math.max(-.1, Math.min(2, meta - colchon));
+    cola.push({clave, datos, cuando: hora + base + colchon});
+    // Con la ventana tapada no hay fotogramas, y no debe acumularse.
+    if (cola.length > 40) while (cola.length) sacar();
+    else if (!bucle) { fotograma = 0; bucle = requestAnimationFrame(girar); }
+  }
+  function sacar() { const i = cola.shift(); imagen(i.clave, i.datos); }
+  function girar(t) {
+    bucle = 0;
+    if (fotograma && t - fotograma < 40) periodo += (t - fotograma - periodo) * .1;
+    fotograma = t;
+    // Si la pantalla va casi al ritmo del vídeo, mejor una por fotograma, aunque se adelante o atrase un poco, que ninguna y
+    // luego dos.
+    const ahora = performance.now(), margen = periodo * .6;
+    let n = 0;
+    while (cola.length && cola[0].cuando - ahora <= (n ? -margen : seguido ? margen : 1)) { sacar(); n++; }
+    seguido = n > 0;
+    if (cola.length || seguido) bucle = requestAnimationFrame(girar);
+  }
+  return {llega, vaciar, colchon: () => colchon};
+})();
+
 // ---------- Fluidez ----------
 // Mide lo que se ve mientras hay movimiento y lo deja en el registro de la app.
 const Ritmo = (() => {
@@ -87,7 +140,7 @@ const Ritmo = (() => {
     if (huecos.length >= 30) {
       const total = huecos.reduce((a, b) => a + b);
       mandar({t: 'ritmo', imagenes: +(1000 * huecos.length / total).toFixed(1), hueco: [en(huecos, .5), en(huecos, .95), en(huecos, 1)],
-        descodificar: [en(descodificar, .5), en(descodificar, .95)], dibujar: [en(dibujar, .5), en(dibujar, .95)], saltadas, modo: pintor.modo});
+        descodificar: [en(descodificar, .5), en(descodificar, .95)], dibujar: [en(dibujar, .5), en(dibujar, .95)], saltadas, colchon: +Cola.colchon().toFixed(1), modo: pintor.modo});
     }
     huecos = []; descodificar = []; dibujar = []; saltadas = 0;
   }, 10000);
@@ -179,12 +232,13 @@ function conectar() {
   ws.binaryType = 'arraybuffer';
   ws.onmessage = ({data}) => {
     if (typeof data !== 'string') {
-      const tipo = new Uint8Array(data, 0, 1)[0];
+      const v = new DataView(data), tipo = v.getUint8(0);
       // El sonido se copia: Int16Array no admite empezar en el byte 1.
-      return tipo === 2 ? sonar(new Uint8Array(data.slice(1))) : imagen(tipo === 0, new Uint8Array(data, 1));
+      return tipo === 2 ? sonar(new Uint8Array(data.slice(1))) : Cola.llega(tipo === 0, v.getUint32(1), v.getUint32(5), new Uint8Array(data, 9));
     }
     const m = JSON.parse(data);
     if (m.t === 'video') {
+      Cola.vaciar();
       ajustes = {codec: m.codec, description: Uint8Array.from(m.ficha.match(/../g), x => parseInt(x, 16))};
       video && video.state !== 'closed' && video.close();
       video = null;
@@ -207,7 +261,7 @@ async function comprobar() {
   try {
     const e = await (await fetch('/estado')).json();
     if (e.paso !== 'listo') return location.replace('/');
-    Marco.titulo(e.dispositivo?.nombre || 'iRob Screen');
+    Marco.titulo(e.dispositivo?.nombre || 'iRob Screen', e.dispositivo?.via);
   } catch {}
   setTimeout(comprobar, 1000);
 }

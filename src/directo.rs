@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::{
     cable::{Cable, Despierto},
     control,
-    emisor::{CAMBIO, CLAVE, Emisor, SONIDO},
+    emisor::{Emisor, SONIDO},
     error::{Fallo, Resultado},
     hevc::{Receptor, leer_rtp, marca_rtp},
     oferta::{self, Medio},
@@ -222,8 +222,9 @@ async fn video(flujo: &Flujo, emisor: &Emisor) -> Resultado<()> {
                         hubo_imagen = true;
                     }
                     peticiones.llego(ultimo, i.clave, i.datos.len());
-                    ritmo.llego(ultimo, marca_rtp(&d.data), i.datos.len(), i.clave);
-                    emisor.datos(if i.clave { CLAVE } else { CAMBIO }, &i.datos);
+                    let marca = marca_rtp(&d.data);
+                    ritmo.llego(ultimo, marca, i.datos.len(), i.clave);
+                    emisor.imagen(i.clave, marca, ultimo, &i.datos);
                 }
             }
             _ = emisor.falta_imagen.notified() => peticiones.pendiente = true,

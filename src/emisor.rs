@@ -1,6 +1,6 @@
 //! Punto de encuentro entre el dispositivo y la ventana. Vive aunque el cable se desconecte.
 
-use std::sync::Mutex;
+use std::{sync::Mutex, time::Instant};
 
 use axum::extract::ws::Utf8Bytes;
 use serde::Deserialize;
@@ -49,6 +49,7 @@ pub struct RitmoVentana {
     descodificar: [f32; 2],
     dibujar: [f32; 2],
     saltadas: u32,
+    colchon: f32,
     modo: String,
 }
 
@@ -58,8 +59,8 @@ impl std::fmt::Display for RitmoVentana {
         write!(
             f,
             "{:.0} imágenes/s · cada {h:.0} ms, 95 % en {h95:.0}, peor {peor:.0} · descodificar {de:.1} ({de95:.1}) · \
-             dibujar {di:.1} ({di95:.1}) con {:.10} · saltadas {}",
-            self.imagenes, self.modo, self.saltadas
+             dibujar {di:.1} ({di95:.1}) con {:.10} · saltadas {} · colchón {:.0} ms",
+            self.imagenes, self.modo, self.saltadas, self.colchon
         )
     }
 }
@@ -101,6 +102,7 @@ struct Actual {
 }
 
 pub struct Emisor {
+    inicio: Instant,
     salida: broadcast::Sender<Mensaje>,
     actual: Mutex<Actual>,
     pub falta_imagen: Notify,
@@ -110,7 +112,13 @@ pub struct Emisor {
 
 impl Emisor {
     pub fn new() -> Self {
-        Self { salida: broadcast::channel(256).0, actual: Mutex::default(), falta_imagen: Notify::new(), copiados: Mutex::default() }
+        Self {
+            inicio: Instant::now(),
+            salida: broadcast::channel(256).0,
+            actual: Mutex::default(),
+            falta_imagen: Notify::new(),
+            copiados: Mutex::default(),
+        }
     }
 
     fn actual(&self) -> std::sync::MutexGuard<'_, Actual> {
@@ -131,6 +139,16 @@ impl Emisor {
             b.extend_from_slice(contenido);
             let _ = self.salida.send(Mensaje::Datos(b.into()));
         }
+    }
+
+    /// Una imagen lleva delante cuándo la capturó el iPhone y cuándo llegó aquí, en décimas de milisegundo, para enseñarla
+    /// a su ritmo.
+    pub fn imagen(&self, clave: bool, marca: u32, llegada: Instant, contenido: &[u8]) {
+        let mut b = Vec::with_capacity(contenido.len() + 8);
+        b.extend_from_slice(&marca.to_be_bytes());
+        b.extend_from_slice(&(((llegada - self.inicio).as_micros() / 100) as u32).to_be_bytes());
+        b.extend_from_slice(contenido);
+        self.datos(if clave { CLAVE } else { CAMBIO }, &b);
     }
 
     pub fn texto(&self, v: Value) {
