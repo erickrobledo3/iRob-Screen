@@ -16,6 +16,7 @@ use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 use crate::{
+    dedo,
     emisor::{Boton, Emisor, Entrada, Giro},
     error::{Fallo, Resultado, con_limite},
     portapapeles::{self, Copiado},
@@ -150,7 +151,7 @@ impl Superficie {
 
     async fn ejecutar(&mut self, e: &Entrada, cuando: Instant) -> Resultado<()> {
         match e {
-            Entrada::Tocar { x, y, fin } => {
+            Entrada::Tocar { x, y, fin, .. } => {
                 self.enviar(self.tactil, informe_toque(*x, *y, *fin, cuando)).await
             }
             Entrada::Teclas { pulsadas } => {
@@ -299,10 +300,16 @@ pub async fn atender(tunel: Arc<Tunel>, mut entradas: mpsc::Receiver<Entrada>, e
     let (a_superficie, cola_superficie) = mpsc::channel(256);
     let (a_ordenes, cola_ordenes) = mpsc::channel(16);
     let (a_copias, cola_copias) = mpsc::channel(4);
+    let (a_dedo, avisos) = std::sync::mpsc::channel();
+    let salida = a_superficie.clone();
+    std::thread::spawn(move || dedo::repartir(&avisos, &salida));
     let repartir = async {
+        // Se queda aquí para que el hilo termine con la conexión.
+        let a_dedo = a_dedo;
         while let Some(e) = entradas.recv().await {
             match e {
-                Entrada::Tocar { .. } | Entrada::Teclas { .. } => drop(a_superficie.send((Instant::now(), e)).await),
+                Entrada::Tocar { .. } => drop(a_dedo.send((Instant::now(), e))),
+                Entrada::Teclas { .. } => drop(a_superficie.send((Instant::now(), e)).await),
                 Entrada::Pegar { .. } | Entrada::Copiar | Entrada::Archivos(_) => drop(a_copias.try_send(e)),
                 _ => drop(a_ordenes.try_send(e)),
             }

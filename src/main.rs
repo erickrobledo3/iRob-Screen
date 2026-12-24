@@ -8,6 +8,7 @@ mod barra;
 mod cable;
 mod conexion;
 mod control;
+mod dedo;
 mod descarga;
 mod directo;
 mod emisor;

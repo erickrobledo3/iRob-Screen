@@ -24,8 +24,14 @@ pub enum Mensaje {
 #[derive(Deserialize, Debug, Clone, PartialEq)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Entrada {
-    /// Posición del dedo, de 0 a 65535 en cada eje. `fin` lo levanta.
-    Tocar { x: u16, y: u16, fin: bool },
+    /// Posición del dedo, de 0 a 65535 en cada eje. `fin` lo levanta. `ms` es cuándo fue, según el reloj de la ventana.
+    Tocar {
+        x: u16,
+        y: u16,
+        fin: bool,
+        #[serde(default)]
+        ms: Option<f64>,
+    },
     /// Todas las teclas que siguen pulsadas, con su código USB.
     Teclas { pulsadas: Vec<u8> },
     Boton { nombre: Boton },
