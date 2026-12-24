@@ -79,13 +79,15 @@ function imagen(clave, datos) {
 }
 
 // ---------- Ritmo de reproducción ----------
-// Por la red las imágenes llegan a golpes: nada durante 40 ms y luego tres juntas. Cada una trae la hora a la que se
-// capturó, así que se guardan un instante y se enseñan con esa separación. El colchón es el justo para lo irregular que
-// venga la conexión: casi nada por cable.
+// Las imágenes no llegan parejas: por la red, a golpes, y las que pesan más, más tarde. Cada una trae la hora a la que se
+// capturó, así que se guardan un instante y se enseñan con esa separación. La espera es la justa para lo irregular que
+// venga la conexión: de más, se notaría al manejar el dispositivo.
 const Cola = (() => {
-  const RELOJ = 24, MAXIMO = 90, VENTANA = 6000;  // marcas por milisegundo; lo demás, en milisegundos
-  let cola = [], llegadas = [], colchon = 15, meta = 15, base = 0, marca = null, hora = 0, revisado = 0, bucle = 0;
-  let fotograma = 0, periodo = 16, seguido = false;
+  const RELOJ = 24, MAXIMO = 90, VENTANA = 3000;  // marcas por milisegundo; lo demás, en milisegundos
+  let cola = [], llegadas = [], base = 0, meta = 15, marca = null, hora = 0, revisado = 0;
+  // Lo que se suma a la hora de captura para saber cuándo toca enseñarla.
+  let retraso = null;
+  let bucle = 0, fotograma = 0, periodo = 16, vueltas = 0, anterior = null;
   function vaciar() { cola = []; }
   function revisar(ahora) {
     revisado = ahora;
@@ -94,14 +96,14 @@ const Cola = (() => {
     if (llegadas.length < 20) return;
     // Lo irregular de la conexión se mide a la entrada del programa: aquí influye también lo ocupada que esté la página.
     const d = llegadas.map(l => l.alli).sort((a, b) => a - b);
-    meta = Math.min(MAXIMO, d[Math.floor((d.length - 1) * .97)] - d[0] + 3);
+    meta = Math.min(MAXIMO, d[Math.floor((d.length - 1) * .95)] - d[0] + 3);
   }
   function llega(clave, m, llegada, datos) {
     const ahora = performance.now();
     if (marca !== null) {
       const paso = (m - marca | 0) / RELOJ;
       // Un salto raro es otra sesión del dispositivo.
-      if (Math.abs(paso) > 60000) { cola = []; llegadas = []; } else hora += paso;
+      if (Math.abs(paso) > 60000) { cola = []; llegadas = []; retraso = null; } else hora += paso;
     }
     marca = m;
     const l = {t: ahora, aqui: ahora - hora, alli: llegada / 10 - hora};
@@ -109,26 +111,34 @@ const Cola = (() => {
     llegadas.push(l);
     if (ahora - revisado > 250) revisar(ahora);
     // Se ajusta poco a poco, para que no se note. Crece antes de lo que mengua.
-    colchon += Math.max(-.1, Math.min(2, meta - colchon));
-    cola.push({clave, datos, cuando: hora + base + colchon});
+    const falta = base + meta - (retraso ??= base + meta);
+    retraso += Math.abs(falta) > 200 ? falta : Math.max(-.3, Math.min(2, falta));
+    cola.push({clave, datos, hora, cuando: hora + retraso});
     // Con la ventana tapada no hay fotogramas, y no debe acumularse.
     if (cola.length > 40) while (cola.length) sacar();
-    else if (!bucle) { fotograma = 0; bucle = requestAnimationFrame(girar); }
+    else if (!bucle) { fotograma = 0; anterior = null; bucle = requestAnimationFrame(girar); }
   }
-  function sacar() { const i = cola.shift(); imagen(i.clave, i.datos); }
-  function girar(t) {
+  function sacar() { const i = cola.shift(); anterior = i.hora; vueltas = 0; imagen(i.clave, i.datos); }
+  // Cada imagen tiene que durar en pantalla lo mismo que las demás: en una de 180 Hz, tres fotogramas. Ir siempre al que
+  // cae más cerca de su hora daría dos, tres o cuatro según el momento, y se vería a tironcitos. Así que se cuentan los
+  // que le tocan, y solo se pone o se quita uno cuando ya se ha apartado casi un fotograma entero de su hora.
+  function toca(ahora) {
+    const falta = cola[0].cuando - ahora;
+    if (anterior === null) return falta <= 0;
+    const suyos = Math.max(1, Math.round((cola[0].hora - anterior) / periodo));
+    return falta <= (vueltas >= suyos ? .9 : -.9) * periodo;
+  }
+  function girar(ahora) {
     bucle = 0;
-    if (fotograma && t - fotograma < 40) periodo += (t - fotograma - periodo) * .1;
-    fotograma = t;
-    // Si la pantalla va casi al ritmo del vídeo, mejor una por fotograma, aunque se adelante o atrase un poco, que ninguna y
-    // luego dos.
-    const ahora = performance.now(), margen = periodo * .6;
-    let n = 0;
-    while (cola.length && cola[0].cuando - ahora <= (n ? -margen : seguido ? margen : 1)) { sacar(); n++; }
-    seguido = n > 0;
-    if (cola.length || seguido) bucle = requestAnimationFrame(girar);
+    if (fotograma && ahora - fotograma < 40) periodo += (ahora - fotograma - periodo) * .1;
+    // Si el navegador se ha saltado alguno, también cuenta.
+    vueltas += fotograma ? Math.max(1, Math.round((ahora - fotograma) / periodo)) : 1;
+    fotograma = ahora;
+    while (cola.length && toca(ahora)) sacar();
+    if (!cola.length && vueltas * periodo > 100) return;
+    bucle = requestAnimationFrame(girar);
   }
-  return {llega, vaciar, colchon: () => colchon};
+  return {llega, vaciar, colchon: () => (retraso ?? 0) - base};
 })();
 
 // ---------- Fluidez ----------
