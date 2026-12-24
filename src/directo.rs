@@ -17,8 +17,9 @@ use crate::{
     control,
     emisor::{CAMBIO, CLAVE, Emisor, SONIDO},
     error::{Fallo, Resultado},
-    hevc::{Receptor, leer_rtp},
+    hevc::{Receptor, leer_rtp, marca_rtp},
     oferta::{self, Medio},
+    ritmo::Ritmo,
     tunel::{PANTALLA, Tunel},
     xpc::Canal,
 };
@@ -142,8 +143,8 @@ impl Flujo {
 
 /// Decide cuándo pedir una imagen completa.
 ///
-/// Con mucho movimiento el iPhone baja la resolución y solo la recupera en una imagen completa, así que
-/// se le piden también entonces, aunque no se haya perdido nada.
+/// Con mucho movimiento el iPhone puede bajar la resolución y la calidad, y solo las recupera en una imagen completa. Como
+/// pesa mucho y se nota como un tirón, no se pide en plena marcha salvo que la ventana vea que hace falta: se pide al parar.
 struct Peticiones {
     ultima: Option<Instant>,
     pendiente: bool,
@@ -180,11 +181,9 @@ impl Peticiones {
         let desde = self.ultima.map_or(Duration::MAX, |u| ahora - u);
         let toca = match self.movimiento {
             _ if desde < Self::MINIMO => false,
-            _ if self.pendiente || desde >= Self::REPOSO => true,
-            Some(m) if m == ahora => desde >= Self::SEGUNDO,
-            // La última de una ráfaga: deja la imagen quieta con toda su calidad.
+            _ if self.pendiente => true,
             Some(m) => ahora - m >= Self::CALMA,
-            None => false,
+            None => desde >= Self::REPOSO,
         };
         if toca {
             self.ultima = Some(ahora);
@@ -201,6 +200,7 @@ async fn video(flujo: &Flujo, emisor: &Emisor) -> Resultado<()> {
     let mut peticiones = Peticiones::new();
     let inicio = Instant::now();
     let (mut ultimo, mut informe, mut hubo_imagen) = (inicio, inicio, false);
+    let (mut ritmo, mut medido) = (Ritmo::default(), inicio);
     let mut reloj = tokio::time::interval(Duration::from_millis(100));
     reloj.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
@@ -211,6 +211,7 @@ async fn video(flujo: &Flujo, emisor: &Emisor) -> Resultado<()> {
                 let Some((secuencia, fin, contenido)) = leer_rtp(&d.data) else { continue };
                 let r = receptor.paquete(secuencia, fin, contenido);
                 peticiones.pendiente |= r.falta_clave;
+                ritmo.cortes += r.falta_clave as usize;
                 if let Some(c) = r.config {
                     info!("Vídeo {}", c.codec);
                     emisor.video(&c.codec, &c.hvcc);
@@ -221,6 +222,7 @@ async fn video(flujo: &Flujo, emisor: &Emisor) -> Resultado<()> {
                         hubo_imagen = true;
                     }
                     peticiones.llego(ultimo, i.clave, i.datos.len());
+                    ritmo.llego(ultimo, marca_rtp(&d.data), i.datos.len(), i.clave);
                     emisor.datos(if i.clave { CLAVE } else { CAMBIO }, &i.datos);
                 }
             }
@@ -230,6 +232,12 @@ async fn video(flujo: &Flujo, emisor: &Emisor) -> Resultado<()> {
                 if let (Some(s), true) = (receptor.secuencia(), ahora - informe >= Duration::from_secs(1)) {
                     informe = ahora;
                     flujo.informar(s).await;
+                }
+                if ahora - medido >= Duration::from_secs(10) {
+                    medido = ahora;
+                    if let Some(r) = ritmo.resumen() {
+                        info!("iPhone: {r}");
+                    }
                 }
                 if ahora - ultimo > SILENCIO_MAXIMO || (!hubo_imagen && ahora - inicio > PRIMERA_IMAGEN) {
                     return Err(Fallo::Error("El dispositivo dejó de enviar la pantalla.".into()));
@@ -388,8 +396,8 @@ mod pruebas {
                 cuando.push(ms);
             }
         }
-        assert_eq!(cuando.len(), 4, "{cuando:?}");
-        assert!(cuando[3] > 5500, "la última, cuando ya está quieto: {cuando:?}");
+        assert_eq!(cuando.len(), 1, "en marcha no: {cuando:?}");
+        assert!(cuando[0] > 5500, "cuando ya está quieto: {cuando:?}");
         assert!(p.toca(a(20_000)), "de vez en cuando aunque no pase nada");
     }
 }

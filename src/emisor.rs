@@ -37,6 +37,31 @@ pub enum Entrada {
     Archivos(Archivos),
     /// La ventana necesita una imagen completa para seguir.
     Imagen,
+    /// Cómo de fluido se ve, para el registro.
+    Ritmo(RitmoVentana),
+}
+
+/// Tiempos en milisegundos: el habitual, el que no pasa el 95 % y, en los huecos, el peor.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub struct RitmoVentana {
+    imagenes: f32,
+    hueco: [f32; 3],
+    descodificar: [f32; 2],
+    dibujar: [f32; 2],
+    saltadas: u32,
+    modo: String,
+}
+
+impl std::fmt::Display for RitmoVentana {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let ([h, h95, peor], [de, de95], [di, di95]) = (self.hueco, self.descodificar, self.dibujar);
+        write!(
+            f,
+            "{:.0} imágenes/s · cada {h:.0} ms, 95 % en {h95:.0}, peor {peor:.0} · descodificar {de:.1} ({de95:.1}) · \
+             dibujar {di:.1} ({di95:.1}) con {:.10} · saltadas {}",
+            self.imagenes, self.modo, self.saltadas
+        )
+    }
 }
 
 /// Nombre y contenido.

@@ -3,6 +3,7 @@
 use std::sync::{Arc, OnceLock};
 
 use axum::{
+    serve::ListenerExt,
     Json, Router,
     body::Body,
     extract::{
@@ -18,7 +19,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::{net::TcpListener, sync::broadcast::error::RecvError};
 use tokio_stream::wrappers::ReceiverStream;
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 
 use crate::{
     agente::{self, Agente, Punto},
@@ -91,6 +92,7 @@ pub async fn atender(oyente: TcpListener, conexion: Arc<Conexion>) -> std::io::R
         }))
         .route("/marco.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_str!("web/marco.css")) }))
         .route("/marco.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("web/marco.js")) }))
+        .route("/pintor.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("web/pintor.js")) }))
         .route("/fotos.css", get(|| async { ([(header::CONTENT_TYPE, "text/css")], include_str!("web/fotos.css")) }))
         .route("/fotos.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("web/fotos.js")) }))
         .route("/fotos", get(lista_fotos))
@@ -118,6 +120,8 @@ pub async fn atender(oyente: TcpListener, conexion: Arc<Conexion>) -> std::io::R
         .route("/agente/boton/{nombre}", post(boton))
         .layer(middleware::from_fn_with_state(host, vigilar))
         .with_state(conexion);
+    // Sin esto Windows junta los envíos pequeños, y las imágenes llegan a la ventana de dos en dos.
+    let oyente = oyente.tap_io(|s| drop(s.set_nodelay(true)));
     axum::serve(oyente, app).await
 }
 
@@ -161,6 +165,7 @@ async fn canal(mut ws: WebSocket, conexion: Arc<Conexion>) {
             }
             r = ws.recv() => match r {
                 Some(Ok(Message::Text(t))) => match serde_json::from_str::<Entrada>(&t) {
+                    Ok(Entrada::Ritmo(r)) => info!("Ventana: {r}"),
                     Ok(e) => emisor.entrada(e).await,
                     Err(e) => warn!("Orden que no entiendo: {e}"),
                 },

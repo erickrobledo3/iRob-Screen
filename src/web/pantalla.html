@@ -30,11 +30,12 @@ canvas{grid-area:1/1;display:block;width:100%;height:100%;background:#000;touch-
 </nav>
 
 <script src="/marco.js"></script>
+<script src="/pintor.js"></script>
 <script src="/fotos.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const sitio = $('#sitio'), lienzo = $('#c'), pincel = lienzo.getContext('2d', {alpha: false});
+const sitio = $('#sitio'), pintor = Pintor.crear($('#c'), () => { pedido ||= requestAnimationFrame(pintar); }), lienzo = pintor.lienzo;
 Marco.titulo('iRob Screen');
 
 let ws, pantalla = {ancho: 0, alto: 0, giro: 0};
@@ -54,7 +55,7 @@ function crear_descodificador() {
   if (video && video.state !== 'closed') video.close();
   falta_clave = true;
   const este = video = new VideoDecoder({
-    output: f => { ultimo?.close(); ultimo = f; pedido ||= requestAnimationFrame(pintar); },
+    output: f => { Ritmo.descodificada(f.timestamp, !!pedido); ultimo?.close(); ultimo = f; pedido ||= requestAnimationFrame(pintar); },
     error: e => {
       console.warn(e);
       if (video !== este) return;
@@ -72,37 +73,54 @@ function imagen(clave, datos) {
   // Si la gráfica no da abasto, vale más saltar a una imagen completa que ir cada vez más tarde.
   if (video.decodeQueueSize > 20 && !falta_clave) { falta_clave = true; mandar({t: 'imagen'}); return; }
   falta_clave = false;
+  Ritmo.recibida(reloj + 16666);
   try { video.decode(new EncodedVideoChunk({type: clave ? 'key' : 'delta', timestamp: reloj += 16666, data: datos})); }
   catch (e) { console.warn(e); video = null; mandar({t: 'imagen'}); }
 }
 
-// La imagen puede llegar con relleno: hasta 15 píxeles por lado porque el vídeo va en bloques de 16, o
-// un marco gris alrededor cuando el dispositivo baja la resolución por ir muy cargado.
-const muestra = new OffscreenCanvas(1, 1), pincel_muestra = muestra.getContext('2d', {willReadFrequently: true});
-let recorte = null;
+// ---------- Fluidez ----------
+// Mide lo que se ve mientras hay movimiento y lo deja en el registro de la app.
+const Ritmo = (() => {
+  let cuando = new Map(), anterior = 0, huecos = [], descodificar = [], dibujar = [], saltadas = 0;
+  const en = (l, p) => l.length ? +l.sort((a, b) => a - b)[Math.floor((l.length - 1) * p)].toFixed(1) : 0;
+  setInterval(() => {
+    if (huecos.length >= 30) {
+      const total = huecos.reduce((a, b) => a + b);
+      mandar({t: 'ritmo', imagenes: +(1000 * huecos.length / total).toFixed(1), hueco: [en(huecos, .5), en(huecos, .95), en(huecos, 1)],
+        descodificar: [en(descodificar, .5), en(descodificar, .95)], dibujar: [en(dibujar, .5), en(dibujar, .95)], saltadas, modo: pintor.modo});
+    }
+    huecos = []; descodificar = []; dibujar = []; saltadas = 0;
+  }, 10000);
+  return {
+    recibida(t) { if (cuando.size > 100) cuando.clear(); cuando.set(t, performance.now()); },
+    descodificada(t, habia_otra) {
+      if (cuando.has(t)) descodificar.push(performance.now() - cuando.get(t));
+      cuando.delete(t);
+      saltadas += habia_otra;
+    },
+    dibujada(desde) {
+      const ahora = performance.now();
+      if (desde - anterior < 100) huecos.push(desde - anterior);
+      dibujar.push(ahora - desde);
+      anterior = desde;
+    },
+  };
+})();
 
-function quitar_marco(f, w, h) {
-  const mw = 160, mh = Math.max(1, Math.round(160 * h / w));
-  if (muestra.width !== mw || muestra.height !== mh) { muestra.width = mw; muestra.height = mh; }
-  pincel_muestra.drawImage(f, 0, 0, w, h, 0, 0, mw, mh);
-  const p = pincel_muestra.getImageData(0, 0, mw, mh).data;
-  const gris = (x, y) => { const i = 4 * (y * mw + x); return Math.abs(p[i] - 128) < 7 && Math.abs(p[i + 1] - 128) < 7 && Math.abs(p[i + 2] - 128) < 7; };
-  // Salida rápida: el marco siempre toca la esquina inferior derecha.
-  if (!gris(mw - 2, mh - 2) || !gris(mw - 2, mh >> 1) || !gris(mw >> 1, mh - 2)) return null;
-  const columna = x => { let n = 0; for (let y = 0; y < mh; y++) n += gris(x, y); return n < mh * .6; };
-  const fila = y => { let n = 0; for (let x = 0; x < mw; x++) n += gris(x, y); return n < mw * .6; };
-  let x0 = 0, x1 = mw - 1, y0 = 0, y1 = mh - 1;
-  while (x1 > x0 && !columna(x1)) x1--;
-  while (x0 < x1 && !columna(x0)) x0++;
-  while (y1 > y0 && !fila(y1)) y1--;
-  while (y0 < y1 && !fila(y0)) y0++;
-  const a = (x1 - x0 + 1) / mw, b = (y1 - y0 + 1) / mh;
-  if (a < .2 || a > .92 || b < .2 || b > .92) return null;
-  return {x: x0 / mw * w, y: y0 / mh * h, w: a * w, h: b * h};
+// Con el marco gris puesto, el dispositivo solo recupera su resolución en una imagen completa. Mirarlo cuesta, así que se
+// hace de vez en cuando y al acabar de dibujar.
+let mirado = 0;
+function vigilar_marco() {
+  const ahora = performance.now();
+  if (ahora - mirado < 700) return;
+  mirado = ahora;
+  setTimeout(() => { if (ultimo && Pintor.buscar_marco(ultimo)) mandar({t: 'imagen'}); });
 }
 
 let giro_dibujado = 0;
+let dibujado = null;
 function pintar() {
+  const desde = performance.now(), nueva = pedido && ultimo !== dibujado;
   pedido = 0;
   const f = ultimo;
   if (!f) return;
@@ -112,22 +130,18 @@ function pintar() {
   const tumbado = Math.abs(pantalla.giro) === 90;
   const giro = ancho && (w > h) === (ancho > alto) ? pantalla.giro : 0;
   const [pw, ph] = tumbado && !giro ? [alto, ancho] : [ancho, alto];
-  let r = quitar_marco(f, w, h);
-  if (!r) {
-    r = {x: 0, y: 0, w, h};
-    if (pw && ph) {
-      // Tamaño útil: la pantalla reducida hasta caber en el vídeo.
-      const e = Math.min(w / pw, h / ph, 1), uw = Math.round(pw * e), uh = Math.round(ph * e);
-      if (w - uw < 16 && h - uh < 16) r = {x: 0, y: 0, w: uw, h: uh};
-    }
+  // Tamaño útil: la pantalla reducida hasta caber en el vídeo, que trae hasta 15 píxeles de relleno por lado porque va en
+  // bloques de 16.
+  let util = [w, h];
+  if (pw && ph) {
+    const e = Math.min(w / pw, h / ph, 1), uw = Math.round(pw * e), uh = Math.round(ph * e);
+    if (w - uw < 16 && h - uh < 16) util = [uw, uh];
   }
   const de_lado = Math.abs(giro) === 90;
   const cw = Math.round(de_lado ? ph || h : pw || w), ch = Math.round(de_lado ? pw || w : ph || h);
   if (lienzo.width !== cw || lienzo.height !== ch) { lienzo.width = cw; lienzo.height = ch; Marco.medir(cw, ch, Marco.radio(cw, ch)); }
-  pincel.setTransform(1, 0, 0, 1, cw / 2, ch / 2);
-  pincel.rotate(giro * Math.PI / 180);
-  const [dw, dh] = de_lado ? [ch, cw] : [cw, ch];
-  pincel.drawImage(f, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);
+  pintor.dibujar(f, util, de_lado ? [ch, cw] : [cw, ch], giro);
+  if (nueva) { dibujado = f; Ritmo.dibujada(desde); vigilar_marco(); }
   giro_dibujado = giro;
   if (lienzo.style.visibility !== 'visible') { lienzo.style.visibility = 'visible'; $('#espera').hidden = true; }
 }
@@ -455,7 +469,7 @@ function bajar(parte) {
 $('#avisos').onclick = () => bajar(.25);
 $('#control').onclick = () => bajar(.94);
 $('#girar').onclick = () => mandar({t: 'girar', hacia: 'derecha'});
-$('#captura').onclick = () => lienzo.toBlob(b => {
+$('#captura').onclick = () => { pintar(); lienzo.toBlob(b => {
   const d = new Date(), dos = n => String(n).padStart(2, '0');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(b);
@@ -463,7 +477,7 @@ $('#captura').onclick = () => lienzo.toBlob(b => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   avisar('Captura guardada en Descargas.');
-});
+}); };
 
 conectar();
 comprobar();

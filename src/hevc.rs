@@ -53,6 +53,11 @@ pub fn leer_rtp(d: &[u8]) -> Option<(u16, bool, &[u8])> {
     Some((u16::from_be_bytes([d[2], d[3]]), d[1] & 0x80 != 0, contenido))
 }
 
+/// El reloj del iPhone cuando capturó la imagen de ese paquete.
+pub fn marca_rtp(d: &[u8]) -> u32 {
+    d.get(4..8).map_or(0, |m| u32::from_be_bytes([m[0], m[1], m[2], m[3]]))
+}
+
 fn tipo_nal(b: u8) -> u8 {
     b >> 1 & 0x3F
 }

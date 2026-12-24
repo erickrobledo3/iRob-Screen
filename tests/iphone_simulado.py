@@ -680,8 +680,8 @@ class Medio(asyncio.DatagramProtocol):
                     await asyncio.sleep(0)
             # Sin nadie que pida otra, la imagen clave no se repite: se queda en la última.
             n = min(n + 1, len(imagenes) - 1) if n + 1 < len(imagenes) else 1
-            ts += 24000 // 30
-            limite += 1 / 30
+            ts += 24000 // self.s.op.fps
+            limite += 1 / self.s.op.fps
             if self.s.op.quieta and (n > 30 or quieta):
                 while not self.pedir_clave and not self.mudo():
                     await asyncio.sleep(0.05)
@@ -832,6 +832,7 @@ if __name__ == "__main__":
     a.add_argument("--version", default="27.2.1")
     a.add_argument("--video")
     a.add_argument("--audio")
+    a.add_argument("--fps", type=int, default=30)
     a.add_argument("--anotar")
     a.add_argument("--mtu", type=int, default=16000)
     a.add_argument("--perder", type=int, default=0, help="pierde uno de cada N paquetes de vídeo")

@@ -18,6 +18,7 @@ mod marco;
 mod oferta;
 mod portapapeles;
 mod registro;
+mod ritmo;
 mod servidor;
 mod tunel;
 mod varias;
