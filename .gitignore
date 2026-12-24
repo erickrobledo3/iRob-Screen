@@ -1,0 +1,5 @@
+/target
+/salida
+__pycache__
+*.exe
+*.zip

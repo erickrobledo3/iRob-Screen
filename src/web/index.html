@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" type="image/png" href="/pestana.png">
+<meta name="theme-color" content="#000000">
+<title>iRob Screen</title>
+<link rel="stylesheet" href="/marco.css">
+<style>
+/* Grises neutros, casi negros, y el azul del trazo del icono. */
+:root{color-scheme:dark;--tinta:#f5f5f5;--suave:#a3a3a3;--celda:#1a1a1a;--pulsada:#2b2b2b;--linea:#303030;--claro:#5cc0ff;--azul:#1e7bff;--enlace:#55b1ff}
+#aparato{background:#0c0c0c}
+#hoja{width:100%;height:100%;overflow:auto;scrollbar-width:none;padding:34px 18px 26px;display:grid;font-size:17px;line-height:1.42}
+main{width:min(430px,100%);margin:auto}
+#contenido{animation:entrar .38s cubic-bezier(.2,.8,.2,1)}
+@keyframes entrar{from{opacity:0;transform:translateY(10px)}}
+.dibujo{display:block;width:104px;height:104px;margin:0 auto 22px}
+svg.dibujo{fill:none;stroke:url(#trazo);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+svg.dibujo .lleno{fill:url(#trazo);stroke:none}
+h1{font:700 32px/1.14 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.022em;text-align:center;text-wrap:balance;margin:0 0 10px}
+h1+p{text-align:center;color:var(--suave);margin:0 auto;max-width:36ch;text-wrap:balance}
+p{margin:12px 0}
+.nota{text-wrap:pretty;font-size:13.5px;line-height:1.45;color:var(--suave);margin:9px 16px 0}
+.titulo{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--suave);margin:32px 16px 8px}
+a{color:var(--enlace)}
+
+/* Lista agrupada */
+.grupo{list-style:none;margin:0;padding:0;background:var(--celda);border-radius:22px;overflow:hidden}
+.grupo>*+*{position:relative}
+.grupo>*+*::before{content:"";position:absolute;top:0;right:0;left:var(--sangria,16px);border-top:1px solid var(--linea)}
+#lista{--sangria:74px}
+#lista:empty{display:none}
+#lista button{width:100%;min-height:72px;display:flex;align-items:center;gap:14px;padding:11px 18px 11px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#lista button:hover:enabled{background:#222}
+#lista button:active:enabled{background:var(--pulsada)}
+#lista button:disabled{opacity:.5}
+.ficha{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#000;box-shadow:inset 0 0 0 1px #2e2e2e}
+.ficha svg{width:27px;height:27px;fill:none;stroke:url(#trazo-ficha);stroke-width:1.9;stroke-linecap:round}
+.nombre{flex:1}
+.nombre b{display:block;font-weight:600;overflow-wrap:anywhere}
+.nombre small{display:block;font-size:14px;color:var(--suave)}
+.via{flex:none;font-size:15px;color:var(--suave)}
+.flecha{flex:none;width:8px;height:14px;fill:none;stroke:#777;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Instrucciones numeradas */
+ol.grupo{counter-reset:n;margin:28px 0 0;--sangria:58px}
+ol.grupo li{counter-increment:n;padding:14px 18px 14px 58px;position:relative}
+ol.grupo li::after{content:counter(n);position:absolute;left:16px;top:12px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--claro);background:#1e7bff33}
+
+/* Botones */
+.boton{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin:26px 0 0;padding:10px 24px;border:0;border-radius:26px;background:linear-gradient(#1f7bf5,#0a62e6);color:#fff;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.boton:hover{filter:brightness(1.1)}
+.boton:active{filter:brightness(.88)}
+.boton:disabled{opacity:.55;cursor:default}
+.simple{display:block;margin:18px auto 0;min-height:44px;padding:8px 18px;border:0;border-radius:22px;background:none;color:var(--enlace);font:inherit;cursor:pointer}
+.simple:hover{background:#1e7bff26}
+:focus-visible{outline:3px solid var(--claro);outline-offset:2px}
+#lista button:focus-visible,summary:focus-visible{outline-offset:-3px;border-radius:22px}
+
+/* Dirección escrita a mano */
+details{margin-top:26px;background:var(--celda);border-radius:22px;overflow:hidden}
+summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:10px 18px 10px 16px;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary:hover{background:#222}
+summary .flecha{transition:transform .2s}
+details[open] summary .flecha{transform:rotate(90deg)}
+details>div{padding:2px 16px 16px;font-size:15px;color:var(--suave)}
+details p{margin:0 0 12px}
+details p:empty{display:none}
+details b{color:var(--tinta);font-weight:600}
+form{display:flex;gap:10px;margin-bottom:12px}
+input{flex:1;height:44px;padding:0 16px;border:1px solid transparent;border-radius:14px;background:#2b2b2b;color:var(--tinta);font:inherit;font-size:17px}
+input::placeholder{color:#a3a3a3}
+form .boton{width:auto;min-height:44px;margin:0;padding:6px 20px;border-radius:22px}
+
+/* Indicador de actividad */
+.rueda{flex:none;width:17px;height:17px;border-radius:50%;animation:girar .9s steps(8) infinite;background:conic-gradient(#fff1,#fffd);-webkit-mask:repeating-conic-gradient(#000 0 21deg,#0000 25deg 41deg,#000 45deg),radial-gradient(#0000 40%,#000 44%);-webkit-mask-composite:source-in;mask:repeating-conic-gradient(#000 0 21deg,#0000 25deg 41deg,#000 45deg),radial-gradient(#0000 40%,#000 44%);mask-composite:intersect}
+.rueda.grande{width:34px;height:34px;margin:30px auto 0}
+@keyframes girar{to{transform:rotate(1turn)}}
+
+#pasos{display:flex;flex-direction:column;align-items:center;gap:10px;margin:0 0 34px;font-size:14px;color:var(--suave)}
+#pasos div{display:flex;gap:6px}
+#pasos i{width:34px;height:5px;border-radius:3px;background:var(--linea)}
+#pasos i.hecho{background:linear-gradient(90deg,#1e7bff,#5cc0ff)}
+#dispositivo{text-align:center;color:var(--suave);font-size:15px;margin:22px 0 0}
+#detalle{text-align:center;color:var(--suave);font-size:13.5px;overflow-wrap:anywhere;margin:16px 0 0;user-select:text}
+@media (prefers-reduced-motion:reduce){#contenido{animation:none}.rueda{animation-duration:2.4s}summary .flecha{transition:none}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="trazo" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="92"><stop stop-color="#5cc0ff"/><stop offset="1" stop-color="#1e7bff"/></linearGradient>
+  <linearGradient id="trazo-ficha" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop stop-color="#5cc0ff"/><stop offset="1" stop-color="#1e7bff"/></linearGradient>
+</defs></svg>
+
+<div id="aparato"><div id="hoja"><main>
+  <div id="pasos" hidden><div aria-hidden="true"><i></i><i></i><i></i></div><span></span></div>
+  <div id="contenido" aria-live="polite"><img class="dibujo" src="/icono.png" alt=""><h1>iRob Screen</h1></div>
+  <p id="dispositivo" hidden></p>
+  <p id="detalle" hidden></p>
+  <button id="otro" class="simple" hidden>Elegir otro dispositivo</button>
+</main></div></div>
+
+<template id="porip-t"><details><summary>¿Está en tu Wi-Fi y no aparece?<svg class="flecha" viewBox="0 0 8 14" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg></summary><div>
+  <p>Escribe su «Dirección IP». Está en <b>Ajustes › Wi-Fi</b>, al tocar la <b>i</b> de tu red.</p>
+  <form id="porip"><input name="ip" aria-label="Dirección IP" inputmode="decimal" placeholder="192.168.1.23" autocomplete="off"><button class="boton">Conectar</button></form>
+  <p id="resip" role="status"></p></div></details></template>
+
+<template data-paso="explorando"><img class="dibujo" src="/icono.png" alt=""><h1>iRob Screen</h1>
+  <p>Buscando tu iPhone o iPad…</p><div class="rueda grande"></div></template>
+<template data-paso="elegir"><img class="dibujo" src="/icono.png" alt=""><h1>Elige un dispositivo</h1>
+  <p>Lo verás aquí y podrás manejarlo con el ratón y el teclado.</p>
+  <div class="titulo">Disponibles <span class="rueda" aria-hidden="true"></span></div>
+  <ul id="lista" class="grupo"></ul>
+  <p class="nota">¿Falta alguno? Desbloquéalo y conéctalo por USB. Si ya lo conectaste alguna vez, basta con que esté en la misma red Wi-Fi.</p></template>
+<template data-paso="buscando"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><rect x="31" y="6" width="38" height="62" rx="10"/><path d="M50 68v9c0 9-8 9-8 17M46 15h8"/></svg><h1>Conecta tu iPhone o iPad</h1>
+  <p>Usa un cable USB que transmita datos y deja la pantalla desbloqueada. Aparecerá aquí solo.</p>
+  <div class="rueda grande"></div>
+  <p class="nota" style="text-align:center;margin-top:26px">El cable solo hace falta la primera vez. Después basta con que esté en la misma red Wi-Fi.</p></template>
+<template data-paso="perdido"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><rect x="26" y="8" width="48" height="84" rx="13" stroke-dasharray="9 12"/></svg><h1>Esperando al dispositivo</h1>
+  <p>Desbloquéalo y comprueba que sigue enchufado o en la misma red Wi-Fi. Se conecta solo en cuanto aparezca.</p><div class="rueda grande"></div></template>
+<template data-paso="falta_itunes"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 14v44M32 42l18 18 18-18M18 70v6a10 10 0 0 0 10 10h44a10 10 0 0 0 10-10v-6"/></svg><h1>Falta el controlador de Apple</h1>
+  <p>Windows necesita iTunes para hablar con el dispositivo por el cable. Instálalo; no hace falta abrirlo después.</p>
+  <a class="boton" href="https://www.apple.com/itunes/download/win64" target="_blank" rel="noreferrer">Descargar iTunes de Apple</a></template>
+<template data-paso="confiar" data-n="1"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><rect x="26" y="8" width="48" height="84" rx="13"/><path d="m39 51 8 8 15-17"/></svg><h1>Desbloquéalo y toca «Confiar»</h1>
+  <p>En el dispositivo aparecerá «¿Confiar en este ordenador?». Acepta y escribe tu código.</p>
+  <p class="nota" style="text-align:center;margin-top:22px">Si no aparece, desconecta el cable y vuelve a conectarlo.</p></template>
+<template data-paso="modo_desarrollador" data-n="2"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="29" width="80" height="42" rx="21"/><circle class="lleno" cx="69" cy="50" r="13"/></svg><h1>Activa el modo desarrollador</h1>
+  <p>Solo hay que hacerlo una vez, en el propio dispositivo.</p>
+  <ol class="grupo"><li>Abre <b>Ajustes › Privacidad y seguridad › Modo de desarrollador</b>. Está al final.</li>
+  <li>Actívalo y acepta reiniciar.</li><li>Tras el reinicio, desbloquea y confirma <b>Activar</b>.</li></ol>
+  <p class="nota">Permite usar funciones de desarrollo desde ordenadores en los que confías. Puedes desactivarlo cuando dejes de usar la app.</p></template>
+<template data-paso="preparando"><img class="dibujo" src="/icono.png" alt=""><h1>Preparando la pantalla</h1>
+  <p>Mantén el dispositivo desbloqueado. La primera vez descarga un componente de Apple y puede tardar unos minutos.</p><div class="rueda grande"></div></template>
+<template data-paso="falta_agente" data-n="3"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><rect x="26" y="8" width="48" height="84" rx="13"/><path d="M50 34v28M39 52l11 11 11-11"/></svg><h1>Instala WebDriverAgent</h1>
+  <p>Con tu versión hace falta esta herramienta. A partir de iOS 27 no es necesaria, así que actualizar es más sencillo si tu modelo lo permite.</p>
+  <ol class="grupo"><li>Descarga <b>WebDriverAgent.ipa</b> con el botón de abajo.</li>
+  <li>Ábrelo con <a href="https://sideloadly.io" target="_blank" rel="noreferrer">Sideloadly</a> e instálalo. Es un programa ajeno que te pedirá un Apple ID: mejor usa uno secundario.</li>
+  <li>En el dispositivo, ve a <b>Ajustes › General › VPN y gestión de dispositivos</b> y confía en ese Apple ID.</li></ol>
+  <p class="nota">Con un Apple ID gratuito hay que repetir la instalación cada 7 días.</p>
+  <button id="ipa" class="boton">Descargar WebDriverAgent.ipa</button><p id="resultado" class="nota" role="status"></p></template>
+<template data-paso="version_antigua"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><path d="M82 50a32 32 0 1 1-9-22M75 12v18H57"/></svg><h1>Necesitas iOS 17.4 o posterior</h1>
+  <p>Actualiza el dispositivo en Ajustes › General › Actualización de software. Con iOS 27 funciona mejor y sin instalar nada.</p></template>
+<template data-paso="error"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><rect x="26" y="8" width="48" height="84" rx="13"/><path d="M50 32v24M50 69v.1"/></svg><h1>Algo falló</h1>
+  <p>Lo vuelvo a intentar. Mantén el dispositivo desbloqueado y cierra Cámara o Notas de Voz si están abiertas. Si se repite, desconecta el cable y vuelve a conectarlo.</p><div class="rueda grande"></div></template>
+<template data-paso="sin_hevc"><svg class="dibujo" viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="20" width="80" height="56" rx="13"/><path d="m30 62 40-28"/></svg><h1>Este navegador no puede mostrar el vídeo</h1>
+  <p>El dispositivo envía vídeo HEVC y aquí no hay descodificador. Instala Google Chrome o las «Extensiones de vídeo HEVC» de Microsoft Store, actualiza el controlador de la tarjeta gráfica y vuelve a abrir la app.</p>
+  <button id="abrir" class="boton">Probar de todos modos</button></template>
+<template data-paso="listo"><img class="dibujo" src="/icono.png" alt=""><h1>Abriendo la pantalla</h1><p>Un momento…</p><div class="rueda grande"></div></template>
+
+<script src="/marco.js"></script>
+<script>
+Marco.titulo('iRob Screen');
+Marco.fijar();
+Marco.medir(400, 820, .125);
+const $ = s => document.querySelector(s);
+let visto = '', dibujada = '', aviso_hasta = 0, hevc;
+const DIBUJOS = {iPhone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 5h2"/>', iPad: '<rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18.5h2"/>'};
+
+function dibujar_lista(aparatos) {
+  // Solo se rehace si cambia algo: así no se pierde el foco ni un clic a medias.
+  const clave = JSON.stringify(aparatos);
+  if (clave === dibujada) return;
+  dibujada = clave;
+  const foco = document.activeElement?.dataset?.id;
+  $('#lista').replaceChildren(...aparatos.map(a => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.dataset.id = a.id;
+    b.innerHTML = `<span class="ficha"><svg viewBox="0 0 24 24" aria-hidden="true">${DIBUJOS[a.tipo]}</svg></span><span class="nombre"><b></b><small></small></span><span class="via"></span><svg class="flecha" viewBox="0 0 8 14" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg>`;
+    b.querySelector('b').textContent = a.nombre;
+    b.querySelector('small').textContent = `${a.tipo === 'iPad' ? 'iPadOS' : 'iOS'} ${a.version}`;
+    b.querySelector('.via').textContent = a.ocupado ? 'Ya abierto' : a.via;
+    if (a.ocupado) { b.disabled = true; b.title = 'Se está viendo en otra ventana'; }
+    li.append(b);
+    return li;
+  }));
+  if (foco) [...document.querySelectorAll('#lista button')].find(b => b.dataset.id === foco)?.focus();
+}
+
+async function pedir(ruta, datos) {
+  try {
+    const r = await fetch(ruta, {method: 'POST', body: datos});
+    const fallo = r.ok ? '' : (await r.json()).detail;
+    dibujada = '';
+    await actualizar();
+    if (fallo) { aviso_hasta = Date.now() + 5000; $('#detalle').hidden = false; $('#detalle').textContent = fallo; }
+  } catch { $('#detalle').hidden = false; $('#detalle').textContent = 'La app no responde.'; }
+}
+
+async function puedeHevc() {
+  if (!('VideoDecoder' in window)) return false;
+  try { return (await VideoDecoder.isConfigSupported({codec: 'hev1.1.6.L153.B0'})).supported; }
+  catch { return false; }
+}
+
+function mostrar(paso, version) {
+  if (paso === visto) return;
+  visto = paso;
+  const t = $(`template[data-paso="${paso}"]`);
+  $('#contenido').replaceChildren(t.content.cloneNode(true));
+  if (paso === 'buscando' || paso === 'elegir') $('#contenido').append($('#porip-t').content.cloneNode(true));
+  dibujada = '';
+  // Los pasos solo salen mientras se prepara un dispositivo por primera vez.
+  const n = t.dataset.n;
+  $('#pasos').hidden = !n;
+  if (n) {
+    // Desde iOS 27 no hace falta instalar nada: sobra el tercero.
+    const total = parseInt(version) >= 27 ? 2 : 3;
+    $('#pasos i:last-child').hidden = total < 3;
+    $('#pasos span').textContent = `Paso ${n} de ${total}`;
+    [...document.querySelectorAll('#pasos i')].forEach((c, k) => c.className = k < n ? 'hecho' : '');
+  }
+}
+
+async function actualizar() {
+  let e;
+  try { e = await (await fetch('/estado')).json(); }
+  catch { $('#detalle').hidden = false; $('#detalle').textContent = 'La app se ha cerrado.'; return; }
+  const d = e.dispositivo;
+  $('#otro').hidden = !d || e.paso === 'listo' && hevc !== false;
+  $('#dispositivo').hidden = !d;
+  if (d) $('#dispositivo').textContent = `${d.nombre}, versión ${d.version}, por ${d.via}`;
+  if (Date.now() > aviso_hasta) {
+    $('#detalle').hidden = !e.detalle || e.paso === 'version_antigua';
+    $('#detalle').textContent = e.detalle;
+  }
+  if (e.paso === 'listo') {
+    // Solo la vía directa envía HEVC; el agente envía imágenes normales.
+    if (e.url === '/pantalla' && !(hevc ??= await puedeHevc())) {
+      mostrar('sin_hevc');
+      $('#abrir').onclick = () => location.href = e.url;
+      return;
+    }
+    mostrar('listo');
+    location.href = e.url;
+    return;
+  }
+  mostrar(e.paso, d?.version);
+  if (e.paso === 'elegir') dibujar_lista(e.disponibles);
+}
+
+document.addEventListener('click', async ev => {
+  const aparato = ev.target.closest('#lista button');
+  if (aparato) { document.querySelectorAll('#lista button').forEach(b => b.disabled = true); return pedir('/elegir', aparato.dataset.id); }
+  if (ev.target.id === 'otro') return pedir('/parar');
+  if (ev.target.id !== 'ipa') return;
+  const boton = ev.target, salida = $('#resultado');
+  boton.disabled = true; salida.textContent = 'Descargando…';
+  try {
+    const r = await fetch('/preparar-ipa', {method: 'POST'}), j = await r.json();
+    salida.textContent = r.ok ? `Guardado en ${j.ruta}` : j.detail;
+  } catch { salida.textContent = 'La app no responde.'; }
+  boton.disabled = false;
+});
+document.addEventListener('submit', async ev => {
+  if (ev.target.id !== 'porip') return;
+  ev.preventDefault();
+  const salida = $('#resip');
+  try {
+    const r = await fetch('/wifi', {method: 'POST', body: ev.target.ip.value});
+    salida.textContent = r.ok ? 'Probando… Desbloquea el dispositivo.' : (await r.json()).detail;
+  } catch { salida.textContent = 'La app no responde.'; }
+});
+(async function ciclo() { await actualizar(); setTimeout(ciclo, 1000); })();
+</script>
+</html>

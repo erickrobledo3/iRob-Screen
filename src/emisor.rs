@@ -1,0 +1,155 @@
+//! Punto de encuentro entre el dispositivo y la ventana. Vive aunque el cable se desconecte.
+
+use std::sync::Mutex;
+
+use axum::extract::ws::Utf8Bytes;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::sync::{Notify, broadcast, mpsc};
+
+use crate::portapapeles::Archivo;
+
+/// Primer byte de cada mensaje binario.
+pub const CLAVE: u8 = 0;
+pub const CAMBIO: u8 = 1;
+pub const SONIDO: u8 = 2;
+
+#[derive(Clone)]
+pub enum Mensaje {
+    Datos(axum::body::Bytes),
+    Texto(Utf8Bytes),
+}
+
+/// Lo que la persona hace en la ventana.
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum Entrada {
+    /// Posición del dedo, de 0 a 65535 en cada eje. `fin` lo levanta.
+    Tocar { x: u16, y: u16, fin: bool },
+    /// Todas las teclas que siguen pulsadas, con su código USB.
+    Teclas { pulsadas: Vec<u8> },
+    Boton { nombre: Boton },
+    Girar { hacia: Giro },
+    Pegar { texto: String },
+    Copiar,
+    /// Archivos que se han soltado sobre la ventana.
+    #[serde(skip)]
+    Archivos(Archivos),
+    /// La ventana necesita una imagen completa para seguir.
+    Imagen,
+}
+
+/// Nombre y contenido.
+#[derive(Clone, PartialEq, Default)]
+pub struct Archivos(pub Vec<(String, axum::body::Bytes)>);
+
+impl std::fmt::Debug for Archivos {
+    // El contenido no pinta nada en el registro.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} archivos", self.0.len())
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Boton {
+    Inicio,
+    Apps,
+    Bloquear,
+    SubirVolumen,
+    BajarVolumen,
+    Siri,
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Giro {
+    Izquierda,
+    Derecha,
+}
+
+#[derive(Default)]
+struct Actual {
+    video: Option<Utf8Bytes>,
+    pantalla: Option<Utf8Bytes>,
+    entradas: Option<mpsc::Sender<Entrada>>,
+}
+
+pub struct Emisor {
+    salida: broadcast::Sender<Mensaje>,
+    actual: Mutex<Actual>,
+    pub falta_imagen: Notify,
+    /// Lo último que se copió en el dispositivo, para arrastrarlo a Windows.
+    pub copiados: Mutex<Vec<Archivo>>,
+}
+
+impl Emisor {
+    pub fn new() -> Self {
+        Self { salida: broadcast::channel(256).0, actual: Mutex::default(), falta_imagen: Notify::new(), copiados: Mutex::default() }
+    }
+
+    fn actual(&self) -> std::sync::MutexGuard<'_, Actual> {
+        self.actual.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Lo que necesita saber una ventana recién abierta, y todo lo que venga después.
+    pub fn escuchar(&self) -> (Vec<Mensaje>, broadcast::Receiver<Mensaje>) {
+        let a = self.actual();
+        let previos = [&a.pantalla, &a.video].into_iter().flatten().cloned().map(Mensaje::Texto).collect();
+        (previos, self.salida.subscribe())
+    }
+
+    pub fn datos(&self, tipo: u8, contenido: &[u8]) {
+        if self.salida.receiver_count() > 0 {
+            let mut b = Vec::with_capacity(contenido.len() + 1);
+            b.push(tipo);
+            b.extend_from_slice(contenido);
+            let _ = self.salida.send(Mensaje::Datos(b.into()));
+        }
+    }
+
+    pub fn texto(&self, v: Value) {
+        let _ = self.salida.send(Mensaje::Texto(v.to_string().into()));
+    }
+
+    pub fn video(&self, codec: &str, hvcc: &[u8]) {
+        let ficha: String = hvcc.iter().map(|b| format!("{b:02x}")).collect();
+        let t: Utf8Bytes = json!({"t": "video", "codec": codec, "ficha": ficha}).to_string().into();
+        let mut a = self.actual();
+        a.video = Some(t.clone());
+        let _ = self.salida.send(Mensaje::Texto(t));
+    }
+
+    pub fn pantalla(&self, ancho: f64, alto: f64, giro: i32) {
+        let t: Utf8Bytes = json!({"t": "pantalla", "ancho": ancho, "alto": alto, "giro": giro}).to_string().into();
+        let mut a = self.actual();
+        if a.pantalla.as_ref() != Some(&t) {
+            a.pantalla = Some(t.clone());
+            let _ = self.salida.send(Mensaje::Texto(t));
+        }
+    }
+
+    pub fn conectar(&self, entradas: mpsc::Sender<Entrada>) {
+        self.actual().entradas = Some(entradas);
+    }
+
+    pub fn desconectar(&self) {
+        *self.actual() = Actual::default();
+        self.guardar_copiados(vec![]);
+    }
+
+    pub fn guardar_copiados(&self, archivos: Vec<Archivo>) {
+        *self.copiados.lock().unwrap_or_else(|e| e.into_inner()) = archivos;
+    }
+
+    pub async fn entrada(&self, e: Entrada) {
+        if e == Entrada::Imagen {
+            self.falta_imagen.notify_one();
+            return;
+        }
+        let destino = self.actual().entradas.clone();
+        if let Some(d) = destino {
+            let _ = d.send(e).await;
+        }
+    }
+}

@@ -1,0 +1,47 @@
+[package]
+name = "espejo-iphone"
+version = "1.8.2"
+edition = "2024"
+description = "Ver y controlar un iPhone o iPad desde Windows por USB"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws", "json", "multipart", "query"] }
+fdk-aac-rs = { version = "=0.1.0", default-features = false, features = ["decoder"] }
+flate2 = { version = "1", default-features = false, features = ["zlib"] }
+idevice = { version = "=0.1.68", default-features = false, features = [
+    "ring", "usbmuxd", "pair", "amfi", "core_device", "core_device_proxy", "tunnel_tcp_stack", "rsd",
+    "display_stream", "cryptexd", "tss", "mobile_image_mounter", "installation_proxy", "xctest", "wda",
+    "heartbeat", "afc",
+] }
+if-addrs = "0.16.0"
+plist = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+socket2 = "0.6"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "process", "io-util", "fs"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_Security", "Win32_System_Registry", "Win32_System_LibraryLoader", "Win32_System_Com", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm"] }
+
+[build-dependencies]
+winresource = { version = "0.1", default-features = false }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 4
+panic = "unwind"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2

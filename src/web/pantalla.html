@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" type="image/png" href="/pestana.png">
+<meta name="theme-color" content="#000000">
+<title>iRob Screen</title>
+<link rel="stylesheet" href="/marco.css">
+<link rel="stylesheet" href="/fotos.css">
+<style>
+#sitio{width:100%;height:100%;display:grid;outline:0}
+canvas{grid-area:1/1;display:block;width:100%;height:100%;background:#000;touch-action:none;cursor:default;visibility:hidden}
+#espera{grid-area:1/1;place-self:center;color:#a3a3a3;margin:0;text-align:center}
+</style>
+<div id="aparato"><div id="sitio" tabindex="0" aria-label="Pantalla del dispositivo"><p id="espera">Abriendo la pantalla…</p><canvas id="c"></canvas></div>
+<p id="aviso" role="status"></p></div>
+<nav aria-label="Botones del dispositivo">
+  <button data-boton="inicio" title="Inicio (clic derecho sobre la pantalla)"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 10v10h12V10"/></svg></button>
+  <button data-boton="apps" title="Apps abiertas"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="10" height="13" rx="2"/><path d="M9 4h9a2 2 0 0 1 2 2v11"/></svg></button>
+  <button data-boton="bloquear" title="Bloquear o encender"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+  <button data-boton="bajar_volumen" title="Bajar el volumen"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 12h5"/></svg></button>
+  <button data-boton="subir_volumen" title="Subir el volumen"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 12h5M19.5 9.5v5"/></svg></button>
+  <button data-boton="siri" title="Siri"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button id="avisos" title="Notificaciones"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21.5h4"/></svg></button>
+  <button id="control" title="Centro de control"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="3.5"/><rect x="4" y="13" width="16" height="7" rx="3.5"/><path d="M7.5 7.5v.1M16.5 16.5v.1"/></svg></button>
+  <button id="girar" title="Girar"><svg viewBox="0 0 24 24"><path d="M20 5v5h-5M19.5 10A8 8 0 1 0 20 14"/></svg></button>
+  <button id="captura" title="Guardar una captura"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <button id="sonido" title="Oír el dispositivo en el PC" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></button>
+  <button id="parar" title="Parar la transmisión y elegir otro dispositivo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/></svg></button>
+</nav>
+
+<script src="/marco.js"></script>
+<script src="/fotos.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const sitio = $('#sitio'), lienzo = $('#c'), pincel = lienzo.getContext('2d', {alpha: false});
+Marco.titulo('iRob Screen');
+
+let ws, pantalla = {ancho: 0, alto: 0, giro: 0};
+const mandar = o => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
+
+let borrar;
+function avisar(texto, dura = 5000) {
+  $('#aviso').textContent = texto;
+  clearTimeout(borrar);
+  borrar = setTimeout(() => $('#aviso').textContent = '', dura);
+}
+
+// ---------- Vídeo ----------
+let ajustes, video, falta_clave = true, reloj = 0, ultimo, pedido = 0;
+
+function crear_descodificador() {
+  if (video && video.state !== 'closed') video.close();
+  falta_clave = true;
+  const este = video = new VideoDecoder({
+    output: f => { ultimo?.close(); ultimo = f; pedido ||= requestAnimationFrame(pintar); },
+    error: e => {
+      console.warn(e);
+      if (video !== este) return;
+      video = null;
+      mandar({t: 'imagen'});
+    },
+  });
+  video.configure({...ajustes, optimizeForLatency: true});
+}
+
+function imagen(clave, datos) {
+  if (!ajustes) return;
+  if (clave && !video) crear_descodificador();
+  if (!video || falta_clave && !clave) return;
+  // Si la gráfica no da abasto, vale más saltar a una imagen completa que ir cada vez más tarde.
+  if (video.decodeQueueSize > 20 && !falta_clave) { falta_clave = true; mandar({t: 'imagen'}); return; }
+  falta_clave = false;
+  try { video.decode(new EncodedVideoChunk({type: clave ? 'key' : 'delta', timestamp: reloj += 16666, data: datos})); }
+  catch (e) { console.warn(e); video = null; mandar({t: 'imagen'}); }
+}
+
+// La imagen puede llegar con relleno: hasta 15 píxeles por lado porque el vídeo va en bloques de 16, o
+// un marco gris alrededor cuando el dispositivo baja la resolución por ir muy cargado.
+const muestra = new OffscreenCanvas(1, 1), pincel_muestra = muestra.getContext('2d', {willReadFrequently: true});
+let recorte = null;
+
+function quitar_marco(f, w, h) {
+  const mw = 160, mh = Math.max(1, Math.round(160 * h / w));
+  if (muestra.width !== mw || muestra.height !== mh) { muestra.width = mw; muestra.height = mh; }
+  pincel_muestra.drawImage(f, 0, 0, w, h, 0, 0, mw, mh);
+  const p = pincel_muestra.getImageData(0, 0, mw, mh).data;
+  const gris = (x, y) => { const i = 4 * (y * mw + x); return Math.abs(p[i] - 128) < 7 && Math.abs(p[i + 1] - 128) < 7 && Math.abs(p[i + 2] - 128) < 7; };
+  // Salida rápida: el marco siempre toca la esquina inferior derecha.
+  if (!gris(mw - 2, mh - 2) || !gris(mw - 2, mh >> 1) || !gris(mw >> 1, mh - 2)) return null;
+  const columna = x => { let n = 0; for (let y = 0; y < mh; y++) n += gris(x, y); return n < mh * .6; };
+  const fila = y => { let n = 0; for (let x = 0; x < mw; x++) n += gris(x, y); return n < mw * .6; };
+  let x0 = 0, x1 = mw - 1, y0 = 0, y1 = mh - 1;
+  while (x1 > x0 && !columna(x1)) x1--;
+  while (x0 < x1 && !columna(x0)) x0++;
+  while (y1 > y0 && !fila(y1)) y1--;
+  while (y0 < y1 && !fila(y0)) y0++;
+  const a = (x1 - x0 + 1) / mw, b = (y1 - y0 + 1) / mh;
+  if (a < .2 || a > .92 || b < .2 || b > .92) return null;
+  return {x: x0 / mw * w, y: y0 / mh * h, w: a * w, h: b * h};
+}
+
+let giro_dibujado = 0;
+function pintar() {
+  pedido = 0;
+  const f = ultimo;
+  if (!f) return;
+  const w = f.displayWidth, h = f.displayHeight;
+  const {ancho, alto} = pantalla;
+  // El vídeo suele venir ya girado; solo hay que girarlo si llega en la postura natural del aparato.
+  const tumbado = Math.abs(pantalla.giro) === 90;
+  const giro = ancho && (w > h) === (ancho > alto) ? pantalla.giro : 0;
+  const [pw, ph] = tumbado && !giro ? [alto, ancho] : [ancho, alto];
+  let r = quitar_marco(f, w, h);
+  if (!r) {
+    r = {x: 0, y: 0, w, h};
+    if (pw && ph) {
+      // Tamaño útil: la pantalla reducida hasta caber en el vídeo.
+      const e = Math.min(w / pw, h / ph, 1), uw = Math.round(pw * e), uh = Math.round(ph * e);
+      if (w - uw < 16 && h - uh < 16) r = {x: 0, y: 0, w: uw, h: uh};
+    }
+  }
+  const de_lado = Math.abs(giro) === 90;
+  const cw = Math.round(de_lado ? ph || h : pw || w), ch = Math.round(de_lado ? pw || w : ph || h);
+  if (lienzo.width !== cw || lienzo.height !== ch) { lienzo.width = cw; lienzo.height = ch; Marco.medir(cw, ch, Marco.radio(cw, ch)); }
+  pincel.setTransform(1, 0, 0, 1, cw / 2, ch / 2);
+  pincel.rotate(giro * Math.PI / 180);
+  const [dw, dh] = de_lado ? [ch, cw] : [cw, ch];
+  pincel.drawImage(f, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);
+  giro_dibujado = giro;
+  if (lienzo.style.visibility !== 'visible') { lienzo.style.visibility = 'visible'; $('#espera').hidden = true; }
+}
+
+// ---------- Sonido ----------
+let audio, salida, cuando = 0;
+function sonar(b) {
+  if (!audio || audio.state !== 'running') return;
+  const pcm = new Int16Array(b.buffer, b.byteOffset, b.byteLength >> 1), n = pcm.length >> 1;
+  const trozo = audio.createBuffer(2, n, 48000);
+  for (let c = 0; c < 2; c++) {
+    const canal = trozo.getChannelData(c);
+    for (let i = 0; i < n; i++) canal[i] = pcm[2 * i + c] / 32768;
+  }
+  const ahora = audio.currentTime;
+  // Un colchón de 60 ms absorbe los tirones del cable; si crece demasiado, se vuelve a empezar.
+  if (cuando < ahora + .005 || cuando > ahora + .3) cuando = ahora + .06;
+  const nodo = audio.createBufferSource();
+  nodo.buffer = trozo;
+  nodo.connect(salida);
+  nodo.start(cuando);
+  cuando += n / 48000;
+}
+$('#sonido').onclick = ev => {
+  if (!audio) { audio = new AudioContext({sampleRate: 48000, latencyHint: 'interactive'}); salida = audio.createGain(); salida.connect(audio.destination); }
+  const oir = ev.currentTarget.getAttribute('aria-pressed') !== 'true';
+  ev.currentTarget.setAttribute('aria-pressed', oir);
+  oir ? audio.resume() : audio.suspend();
+  cuando = 0;
+};
+
+// ---------- Conexión ----------
+function conectar() {
+  ws = new WebSocket(`ws://${location.host}/canal`);
+  ws.binaryType = 'arraybuffer';
+  ws.onmessage = ({data}) => {
+    if (typeof data !== 'string') {
+      const tipo = new Uint8Array(data, 0, 1)[0];
+      // El sonido se copia: Int16Array no admite empezar en el byte 1.
+      return tipo === 2 ? sonar(new Uint8Array(data.slice(1))) : imagen(tipo === 0, new Uint8Array(data, 1));
+    }
+    const m = JSON.parse(data);
+    if (m.t === 'video') {
+      ajustes = {codec: m.codec, description: Uint8Array.from(m.ficha.match(/../g), x => parseInt(x, 16))};
+      video && video.state !== 'closed' && video.close();
+      video = null;
+    } else if (m.t === 'pantalla') { pantalla = m; pedido ||= requestAnimationFrame(pintar); }
+    else if (m.t === 'aviso') avisar(m.texto);
+    else if (m.t === 'pegado') {
+      atajo_comando(0x19);
+      if (m.archivos) avisar('Listo. Si no ha aparecido, abre un chat, una nota o Archivos y pulsa Ctrl+V.', 9000);
+    } else if (m.t === 'archivos') Fotos.copiado(m);
+    else if (m.t === 'copiado') copiar_al_pc(m.texto);
+  };
+  ws.onclose = () => volver();
+}
+// Si se corta, el asistente explica qué pasa y vuelve aquí en cuanto se arregle.
+async function volver() {
+  try { await fetch('/estado'); location.replace('/'); }
+  catch { avisar('La app se ha cerrado.'); }
+}
+async function comprobar() {
+  try {
+    const e = await (await fetch('/estado')).json();
+    if (e.paso !== 'listo') return location.replace('/');
+    Marco.titulo(e.dispositivo?.nombre || 'iRob Screen');
+  } catch {}
+  setTimeout(comprobar, 1000);
+}
+
+// ---------- Dedo ----------
+let dedo = null, por_mandar = null, bajando = null;
+function posicion(e) {
+  const r = lienzo.getBoundingClientRect();
+  let x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  // El dispositivo cuenta siempre desde su postura natural.
+  if (giro_dibujado === 90) [x, y] = [y, 1 - x];
+  else if (giro_dibujado === -90) [x, y] = [1 - y, x];
+  else if (giro_dibujado === 180) [x, y] = [1 - x, 1 - y];
+  const n = v => Math.round(Math.min(1, Math.max(0, v)) * 65535);
+  return {x: n(x), y: n(y)};
+}
+function tocar(p, fin) { por_mandar = null; mandar({t: 'tocar', ...p, fin}); dedo = fin ? null : p; }
+// El dispositivo solo baja las notificaciones, o sale de la app, si el dedo empieza en el mismo borde. Al arrastrar hacia
+// dentro desde cerca, o desde el aro negro, se empieza ahí. Un clic sin arrastrar llega tal cual.
+let borde = null, toque = null;
+function pulsar(e) {
+  sitio.focus({preventScroll: true});
+  if (toque) soltar();
+  if (e.button !== 0 || dedo || borde) return;
+  Rueda.terminar();
+  lienzo.setPointerCapture(e.pointerId);
+  const r = lienzo.getBoundingClientRect(), iphone = Math.max(r.width, r.height) / Math.min(r.width, r.height) > 1.6;
+  const hacia = e.clientY < r.top + r.height * (iphone ? .045 : .025) ? 1 : e.clientY > r.bottom - r.height * (iphone ? .04 : .025) ? -1 : 0;
+  if (!hacia) return tocar(posicion(e), false);
+  const fuera = e.target !== lienzo;
+  borde = {x: e.clientX, y: e.clientY, hacia, fuera, limite: hacia > 0 ? r.top : r.bottom};
+  // Sin moverse es una pulsación larga normal.
+  if (!fuera) borde.reloj = setTimeout(() => empezar(false), 400);
+}
+function empezar(en_el_borde) {
+  const {x, y, limite, reloj} = borde;
+  clearTimeout(reloj);
+  borde = null;
+  tocar(posicion({clientX: x, clientY: en_el_borde ? limite : y}), false);
+}
+lienzo.onpointerdown = pulsar;
+// El aro negro y los huecos entre los botones de abajo también valen para empezar a deslizar.
+for (const el of [$('#aparato'), $('nav')]) el.addEventListener('pointerdown', e => {
+  if (e.target === el) { e.preventDefault(); pulsar(e); }
+});
+lienzo.onpointermove = e => {
+  if (borde) {
+    const dx = Math.abs(e.clientX - borde.x), dy = (e.clientY - borde.y) * borde.hacia;
+    if (Math.max(dx, Math.abs(dy)) < 4) return;
+    empezar(borde.fuera || dy > dx);
+  }
+  if (!dedo || bajando) return;
+  dedo = posicion(e);
+  // Una posición por fotograma basta y no satura el cable.
+  if (!por_mandar) requestAnimationFrame(() => { if (por_mandar && dedo) tocar(dedo, false); });
+  por_mandar = dedo;
+};
+lienzo.onpointerup = e => {
+  if (borde?.fuera) borde = null;
+  if (borde) {
+    empezar(false);
+    // Un toque dura algo: si no, el dispositivo puede no verlo.
+    toque = setTimeout(soltar, 50);
+    return;
+  }
+  if (dedo && !bajando) tocar(posicion(e), true);
+};
+const soltar = () => { clearTimeout(toque); clearTimeout(borde?.reloj); toque = borde = null; clearInterval(bajando); bajando = null; if (dedo) tocar(dedo, true); };
+lienzo.onpointercancel = soltar;
+lienzo.onlostpointercapture = () => { if (!toque) soltar(); };
+lienzo.oncontextmenu = e => { e.preventDefault(); mandar({t: 'boton', nombre: 'inicio'}); };
+
+// ---------- Rueda ----------
+// La rueda y el panel táctil mueven un dedo aparte, que va suave hacia donde toca y se levanta ya quieto: así el
+// contenido avanza lo mismo que giras. Con un giro rápido, o de lado, se levanta con algo de impulso, que es lo que
+// hace falta para pasar de página o de vídeo.
+const Rueda = (() => {
+  // Suavidad y espera antes de levantar el dedo, en milisegundos. HOLGURA es lo que el dispositivo ignora al empezar,
+  // y con menos de MINIMO no se pone el dedo: sin moverse sería un toque.
+  const SUAVE = 45, REPOSO = 160, CAMBIO = 50, HOLGURA = 10, MINIMO = 4;
+  // Se da impulso si lo que falta baja de aquí y hace un momento que no se gira más.
+  const IMPULSO = 24, PARADA = 72;
+  let d = null, anterior = 0, sordo = 0;
+  // Lejos de los bordes, donde el dispositivo entendería un gesto suyo: ir al inicio, volver atrás…
+  const limites = () => {
+    const c = lienzo.getBoundingClientRect();
+    return {x: [c.left + c.width * .07, c.right - c.width * .07], y: [c.top + c.height * .08, c.bottom - c.height * .08]};
+  };
+  const rapido = ahora => {
+    const [desde, suma] = d.eje === 'x' ? [1e9, 60] : [300, 250];
+    return d.giros.reduce((n, [t, g]) => n + (ahora - t < desde ? g : 0), 0) >= suma;
+  };
+  const mandar_dedo = fin => mandar({t: 'tocar', ...posicion({clientX: d.x, clientY: d.y}), fin});
+
+  function poner(ahora) {
+    const l = limites(), {eje} = d, medio = (l[eje][0] + l[eje][1]) / 2, sentido = Math.sign(d.falta);
+    d.x = Math.min(l.x[1], Math.max(l.x[0], d.raton.x));
+    d.y = Math.min(l.y[1], Math.max(l.y[0], d.raton.y));
+    // Que tenga al menos media pantalla por delante. De lado, casi toda: suele ser para pasar de página.
+    const atras = eje === 'x' ? (l.x[1] - l.x[0]) * .35 : 0;
+    d[eje] = sentido < 0 ? Math.max(medio + atras, d[eje]) : Math.min(medio - atras, d[eje]);
+    d.falta += sentido * HOLGURA;
+    d.puesto = true;
+    d.quieto = ahora;
+    mandar_dedo(false);
+  }
+  function levantar() { if (d?.puesto) { mandar_dedo(true); d.puesto = false; } }
+  function terminar() { levantar(); d = null; }
+
+  function paso(ahora) {
+    if (!d) return;
+    requestAnimationFrame(paso);
+    const pasa = Math.max(0, Math.min(50, ahora - anterior));
+    anterior = ahora;
+    if (!d.puesto) {
+      if (Math.abs(d.falta) < MINIMO) { if (ahora - d.quieto > REPOSO) d = null; } else if (ahora >= d.vuelve) poner(ahora);
+      return;
+    }
+    const l = limites()[d.eje];
+    const avance = Math.abs(d.falta) < .5 ? d.falta : d.falta * (1 - Math.exp(-pasa / SUAVE));
+    const sitio = Math.min(l[1], Math.max(l[0], d[d.eje] + avance)), hecho = sitio - d[d.eje];
+    d[d.eje] = sitio;
+    d.falta -= hecho;
+    // Quieto también se manda: si no, el dispositivo creería que seguía lanzado.
+    mandar_dedo(false);
+    const tope = Math.abs(d.falta) >= .5 && (sitio === l[0] || sitio === l[1]);
+    if ((tope || Math.abs(d.falta) < IMPULSO && ahora - d.giros.at(-1)[0] > PARADA) && rapido(ahora)) {
+      levantar();
+      if (d.eje === 'x') sordo = ahora + 150;
+      if (d.eje === 'x' || !tope) d = null; else d.vuelve = ahora + 30;
+      return;
+    }
+    if (Math.abs(hecho) > .01) { d.quieto = ahora; return; }
+    if (Math.abs(d.falta) >= .5) {
+      // Ha llegado al borde y falta recorrido: se levanta y sigue desde el centro.
+      if (ahora - d.quieto >= CAMBIO) { levantar(); d.vuelve = ahora + 30; }
+    } else if (ahora - d.quieto >= REPOSO) terminar();
+  }
+
+  lienzo.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (dedo || e.ctrlKey) return;
+    const unidad = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight * .8 : 1;
+    const giro = {x: -e.deltaX * unidad, y: -e.deltaY * unidad};
+    const ahora = performance.now();
+    // Lo que queda del mismo gesto de lado no debe pasar otra página.
+    if (ahora < sordo) { sordo = ahora + 150; return; }
+    if (!d) {
+      if (!giro.x && !giro.y) return;
+      // En una sola dirección: el temblor hacia el otro lado cambiaría de página o de pestaña.
+      d = {eje: Math.abs(giro.x) > Math.abs(giro.y) ? 'x' : 'y', falta: 0, puesto: false, vuelve: 0, giros: [], quieto: anterior = ahora};
+      requestAnimationFrame(paso);
+    }
+    const g = giro[d.eje];
+    d.raton = {x: e.clientX, y: e.clientY};
+    // Al cambiar de sentido, lo que quedaba por recorrer ya no se quiere.
+    if (g * d.falta < 0) { d.falta = 0; d.giros = []; }
+    d.giros.push([ahora, Math.abs(g)]);
+    const maximo = lienzo.getBoundingClientRect()[d.eje === 'y' ? 'height' : 'width'] * 1.5;
+    d.falta = Math.max(-maximo, Math.min(maximo, d.falta + g));
+  }, {passive: false});
+  return {terminar};
+})();
+
+// ---------- Teclado ----------
+const TECLAS = {Enter: 0x28, Escape: 0x29, Backspace: 0x2A, Tab: 0x2B, Space: 0x2C, Minus: 0x2D, Equal: 0x2E, BracketLeft: 0x2F,
+  BracketRight: 0x30, Backslash: 0x31, Semicolon: 0x33, Quote: 0x34, Backquote: 0x35, Comma: 0x36, Period: 0x37, Slash: 0x38,
+  Home: 0x4A, PageUp: 0x4B, Delete: 0x4C, End: 0x4D, PageDown: 0x4E, ArrowRight: 0x4F, ArrowLeft: 0x50,
+  ArrowDown: 0x51, ArrowUp: 0x52, NumpadDivide: 0x54, NumpadMultiply: 0x55, NumpadSubtract: 0x56, NumpadAdd: 0x57,
+  NumpadEnter: 0x58, NumpadDecimal: 0x63, IntlBackslash: 0x64};
+for (let i = 0; i < 26; i++) TECLAS['Key' + String.fromCharCode(65 + i)] = 4 + i;
+for (let i = 1; i <= 10; i++) { TECLAS['Digit' + i % 10] = 0x1D + i; TECLAS['Numpad' + i % 10] = 0x58 + i; }
+const CONTROL = 0xE0, MAYUS = 0xE1, OPCION = 0xE2, COMANDO = 0xE3, OPCION_DER = 0xE6;
+const pulsadas = new Set();
+let modificadores = [];
+function teclear() { mandar({t: 'teclas', pulsadas: [...modificadores, ...pulsadas]}); }
+function soltar_teclas() { if (pulsadas.size || modificadores.length) { pulsadas.clear(); modificadores = []; teclear(); } }
+function atajo_comando(tecla) {
+  mandar({t: 'teclas', pulsadas: [COMANDO, tecla]});
+  setTimeout(() => mandar({t: 'teclas', pulsadas: []}), 60);
+}
+function leer_modificadores(e) {
+  const gr = e.getModifierState('AltGraph');
+  modificadores = [];
+  // Bloq Mayús se resuelve aquí: el del dispositivo va por su lado, y en algunos cambia de idioma.
+  const letra = e.key.length === 1 && e.key.toLowerCase() !== e.key.toUpperCase();
+  if (e.shiftKey !== (letra && e.getModifierState('CapsLock'))) modificadores.push(MAYUS);
+  if (gr) modificadores.push(OPCION_DER);
+  else {
+    if (e.altKey) modificadores.push(OPCION);
+    // Ctrl hace de Comando, como espera quien viene de Windows.
+    if (e.ctrlKey) modificadores.push(COMANDO);
+  }
+}
+sitio.onkeydown = e => {
+  const tecla = TECLAS[e.code];
+  const ctrl = e.ctrlKey && !e.altKey && !e.getModifierState('AltGraph');
+  if (ctrl && e.code === 'KeyV') return; // lo atiende «paste», que trae el portapapeles del PC
+  if (!tecla) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (ctrl && (e.code === 'KeyC' || e.code === 'KeyX')) {
+    atajo_comando(tecla);
+    setTimeout(() => mandar({t: 'copiar'}), 400);
+    return;
+  }
+  leer_modificadores(e);
+  pulsadas.add(tecla);
+  teclear();
+};
+sitio.onkeyup = e => {
+  const tecla = TECLAS[e.code];
+  const modificador = /^(Shift|Control|Alt)/.test(e.code);
+  if (!modificador && !pulsadas.has(tecla)) return;
+  if (!pulsadas.size) return;
+  leer_modificadores(e);
+  pulsadas.delete(tecla);
+  if (!pulsadas.size) modificadores = [];
+  teclear();
+};
+document.addEventListener('paste', e => {
+  const texto = e.clipboardData.getData('text/plain'), archivos = [...e.clipboardData.files];
+  if (archivos.length) { e.preventDefault(); return Fotos.enviar(archivos); }
+  if (!texto) return avisar('No hay nada que pegar.');
+  e.preventDefault();
+  mandar({t: 'pegar', texto});
+});
+Fotos.aceptar(texto => mandar({t: 'pegar', texto}));
+async function copiar_al_pc(texto) {
+  if (!texto) return;
+  try { await navigator.clipboard.writeText(texto); avisar('Texto copiado al PC.'); }
+  catch { avisar('Haz clic en la ventana y vuelve a copiar.'); }
+}
+addEventListener('blur', () => { soltar(); Rueda.terminar(); soltar_teclas(); });
+sitio.addEventListener('blur', soltar_teclas);
+
+// ---------- Botones ----------
+document.querySelector('nav').addEventListener('pointerup', () => setTimeout(() => { if (!$('#fotos')) sitio.focus({preventScroll: true}); }));
+for (const b of document.querySelectorAll('[data-boton]')) b.addEventListener('click', () => mandar({t: 'boton', nombre: b.dataset.boton}));
+$('#parar').onclick = async () => {
+  soltar(); Rueda.terminar(); soltar_teclas();
+  try { await fetch('/parar', {method: 'POST'}); location.replace('/'); }
+  catch { avisar('La app se ha cerrado.'); }
+};
+// Un dedo que baja desde el borde de arriba: a la izquierda salen las notificaciones y a la derecha el centro de control.
+function bajar(parte) {
+  if (dedo) return;
+  Rueda.terminar();
+  const r = lienzo.getBoundingClientRect(), inicio = performance.now(), DURA = 260;
+  const sitio = f => posicion({clientX: r.left + r.width * parte, clientY: r.top + r.height * .7 * f});
+  tocar(sitio(0), false);
+  bajando = setInterval(() => {
+    const f = Math.min(1, (performance.now() - inicio) / DURA);
+    if (f < 1) return tocar(sitio(f), false);
+    dedo = sitio(1);
+    soltar();
+  }, 12);
+}
+$('#avisos').onclick = () => bajar(.25);
+$('#control').onclick = () => bajar(.94);
+$('#girar').onclick = () => mandar({t: 'girar', hacia: 'derecha'});
+$('#captura').onclick = () => lienzo.toBlob(b => {
+  const d = new Date(), dos = n => String(n).padStart(2, '0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = `iPhone ${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}.${dos(d.getMinutes())}.${dos(d.getSeconds())}.png`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  avisar('Captura guardada en Descargas.');
+});
+
+conectar();
+comprobar();
+sitio.focus();
+</script>
+</html>
