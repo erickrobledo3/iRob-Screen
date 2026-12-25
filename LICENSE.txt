@@ -1,0 +1,15 @@
+iRob Screen
+Copyright (c) 2026 erickrobledo3. Todos los derechos reservados.
+
+Puedes descargar, instalar y usar iRob Screen gratis, y compartir el enlace a su página oficial de descarga.
+
+Sin permiso por escrito del autor no puedes:
+
+- copiar, modificar o volver a publicar la aplicación, entera o en parte;
+- venderla, alquilarla o distribuirla con otro nombre o desde otro sitio;
+- descompilarla o extraer su código, salvo en lo que la ley permita aunque el autor no quiera.
+
+La aplicación se ofrece tal cual, sin garantías de ningún tipo. El autor no responde de los daños que pueda causar su uso.
+
+Las bibliotecas de otros autores que lleva dentro conservan sus propias licencias, que se instalan con la aplicación en
+«Licencias.txt». Nada de lo anterior limita los derechos que esas licencias te dan sobre ellas.

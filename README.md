@@ -1,4 +1,4 @@
-<p align="center"><img src="empaquetar/logo.png" width="112" alt=""></p>
+<p align="center"><img src="docs/logo.png" width="112" alt=""></p>
 <h1 align="center">iRob Screen</h1>
 <p align="center">Mira y maneja tu iPhone o iPad desde Windows, por USB o por Wi-Fi, sin hardware extra.</p>
 <p align="center"><a href="https://github.com/erickrobledo3/iRob-Screen/releases/latest"><b>Descargar la última versión</b></a></p>
@@ -39,7 +39,7 @@ El botón del teléfono con un «+», arriba, abre otra ventana para elegir otro
 independiente: se mueve, se agranda, suena, se para y se cierra por su cuenta, y el teclado escribe en la última que se
 tocó. En la lista, los que ya se ven en otra ventana salen como «Ya abierto».
 
-Cada una es otra copia del programa con su propio navegador (`src/varias.rs`). Por USB van mejor que por Wi-Fi.
+Por USB van mejor que por Wi-Fi.
 
 ## Ventana sin marco
 
@@ -100,19 +100,11 @@ La app habla directamente con el dispositivo: la pantalla, las fotos y lo que es
 para preparar el dispositivo. Descarga de GitHub los archivos de desarrollador de Apple, y WebDriverAgent si hace falta, y
 pide a Apple la firma para ese dispositivo.
 
-## Desarrollo
-
-Está hecha en Rust, con [idevice](https://github.com/jkcoxson/idevice) para hablar con el dispositivo.
-
-- `cargo test` pasa las pruebas.
-- `empaquetar/crear.sh` crea el instalador desde Linux. Necesita Rust con el destino `x86_64-pc-windows-gnu`, mingw-w64 y
-  NSIS.
-- `tests/iphone_simulado.py` simula un iPhone para probar la app entera sin tener uno.
-
 ## Licencia
 
-El código de iRob Screen tiene licencia [MIT](LICENSE). Las bibliotecas que lleva dentro tienen las suyas: se instalan con la
-app, en `Licencias.txt`.
+Gratis para usar, con todos los derechos reservados: no se permite copiarla, modificarla ni volver a publicarla. Los detalles
+están en [LICENSE.txt](LICENSE.txt). Las bibliotecas de otros autores que lleva dentro tienen sus propias licencias, que se
+instalan con la app en `Licencias.txt`.
 
 ---
 
