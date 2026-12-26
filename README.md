@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/logo.png" width="112" alt=""></p>
 <h1 align="center">iRob Screen</h1>
 <p align="center">Mira y maneja tu iPhone o iPad desde Windows, por USB o por Wi-Fi, sin hardware extra.</p>
-<p align="center"><a href="https://github.com/erickrobledo3/iRob-Screen/releases/latest"><b>Descargar la última versión</b></a></p>
+<p align="center"><a href="https://github.com/erickrobledo3/iRob-Screen/raw/main/descarga/iRob-Screen-1.8.7.zip"><b>Descargar iRob Screen 1.8.7</b></a></p>
 <p align="center"><img src="docs/inicio.png" width="340" alt="Pantalla de inicio con la lista de dispositivos disponibles"></p>
 
 ## Qué necesitas
@@ -13,7 +13,7 @@
 
 ## Instalar
 
-1. Descarga el `.zip` de la [última versión](https://github.com/erickrobledo3/iRob-Screen/releases/latest). Haz clic derecho
+1. Descarga [iRob-Screen-1.8.7.zip](https://github.com/erickrobledo3/iRob-Screen/raw/main/descarga/iRob-Screen-1.8.7.zip). Haz clic derecho
    sobre él, **Propiedades › Desbloquear**, y extráelo.
 2. Abre el instalador. No pide permisos de administrador. Como no lleva firma digital, Windows puede avisar: «Más
    información › Ejecutar de todas formas».
