@@ -26,10 +26,8 @@ jobs:
       - name: Generar el proyecto
         run: |
           xcodebuild -version
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download//xcodegen.zip
-          echo "a9d4346494aafd1327d0f4c82a424ba3709c88249489851215ac4b8df1e6cb0f  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
 
       - name: Compilar para iPhone
         run: |
@@ -73,10 +71,8 @@ jobs:
       - name: Generar el proyecto
         run: |
           xcodebuild -version
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download//xcodegen.zip
-          echo "a9d4346494aafd1327d0f4c82a424ba3709c88249489851215ac4b8df1e6cb0f  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
 
       - name: Probar con lentes simulados
         run: |
