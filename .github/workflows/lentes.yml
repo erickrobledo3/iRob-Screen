@@ -13,6 +13,7 @@ permissions:
   contents: read
 
 jobs:
+  # En Mac Intel: tienen el mismo Xcode y las ARM a veces se agotan en GitHub.
   compilar:
     runs-on: macos-26-intel
     timeout-minutes: 45
@@ -60,12 +61,7 @@ jobs:
           path: lentes/ios/*.log
 
   probar:
-    # Las Mac ARM a veces se agotan en GitHub: se prueba en los dos tipos y basta con uno.
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26, macos-26-intel]
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-26-intel
     timeout-minutes: 45
     defaults:
       run:
@@ -91,5 +87,5 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: registro-probar-${{ matrix.mac }}
+          name: registro-probar
           path: lentes/ios/*.log
