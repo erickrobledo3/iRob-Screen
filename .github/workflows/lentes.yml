@@ -1,0 +1,63 @@
+name: iRob Lentes
+
+on:
+  push:
+    paths: ["lentes/**", ".github/workflows/lentes.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: lentes/ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generar el proyecto
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+
+      - name: Compilar para iPhone
+        run: |
+          set -o pipefail
+          xcodebuild build -project Lentes.xcodeproj -scheme Lentes -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee compilar.log | grep -E "error:|warning: .*App/|BUILD"
+
+      # Sin firma de Apple: la pone el instalador de Windows con el Apple ID de cada uno.
+      - name: Empaquetar
+        run: |
+          mkdir -p ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/Lentes.app ipa/Payload/
+          test -f ipa/Payload/Lentes.app/index.html
+          ls ipa/Payload/Lentes.app ipa/Payload/Lentes.app/Frameworks
+          codesign --force --deep --sign - ipa/Payload/Lentes.app
+          (cd ipa && zip -qry ../iRob-Lentes.ipa Payload)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iRob-Lentes
+          path: lentes/ios/iRob-Lentes.ipa
+
+      - name: Probar con lentes simulados
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')][-1])")
+          xcodebuild test -project Lentes.xcodeproj -scheme Lentes -destination "id=$id" -derivedDataPath build-pruebas \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES \
+            | tee pruebas.log | grep -E "error:|RESULTADO|Test Case|TEST (SUCCEEDED|FAILED)|BUILD FAILED"
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registros
+          path: lentes/ios/*.log
