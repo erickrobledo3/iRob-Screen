@@ -13,9 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  # En dos tipos de Mac distintos: tienen el mismo Xcode, pero colas separadas.
   compilar:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 45
     defaults:
       run:
@@ -26,7 +25,7 @@ jobs:
       - name: Generar el proyecto
         run: |
           xcodebuild -version
-          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          command -v xcodegen || brew install xcodegen
           xcodegen generate
 
       - name: Compilar para iPhone
@@ -71,7 +70,7 @@ jobs:
       - name: Generar el proyecto
         run: |
           xcodebuild -version
-          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          command -v xcodegen || brew install xcodegen
           xcodegen generate
 
       - name: Probar con lentes simulados
