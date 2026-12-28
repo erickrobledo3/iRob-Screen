@@ -58,7 +58,7 @@ Deja la app abierta en la pantalla del iPhone mientras la usas.
 
 ## Desarrollo
 
-- `ios/`: la app. `project.yml` genera el proyecto con XcodeGen. El panel del PC es `ios/App/panel/index.html`.
+- `ios/`: la app. `ruby proyecto.rb` genera el proyecto de Xcode (necesita la gema `xcodeproj`). El panel del PC es `ios/App/panel/index.html`.
 - `ios/Pruebas/`: recorre todo el camino en el simulador con los lentes falsos de Meta.
 - `pruebas-panel/prueba.js`: prueba el panel en Chromium (`node prueba.js`; necesita Playwright y ffmpeg).
 
