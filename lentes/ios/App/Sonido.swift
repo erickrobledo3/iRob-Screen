@@ -64,7 +64,7 @@ final class Sonido: NSObject, @unchecked Sendable {
   func abrirMicrofono() async throws {
     guard microfono == nil else { return }
     guard await AVAudioApplication.requestRecordPermission() else {
-      throw Fallo("Permite el micrófono a iRob Lentes en Ajustes del iPhone")
+      throw Fallo("Permite el micrófono a Mis Lentes en Ajustes del iPhone")
     }
     do {
       try sesion.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothHFP])

@@ -79,7 +79,7 @@ struct Pantalla: View {
           }
         }
       }
-      .navigationTitle("iRob Lentes")
+      .navigationTitle("Mis Lentes")
       .onChange(of: fase) { _, nueva in
         if nueva == .active { lentes.encenderServidor() }
       }

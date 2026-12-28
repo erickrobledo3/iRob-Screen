@@ -42,7 +42,7 @@ final class LentesPruebas: XCTestCase {
 
     // La página se sirve sin PIN; lo demás no.
     let (pagina, _) = try await URLSession.shared.data(from: base)
-    XCTAssertTrue(String(decoding: pagina, as: UTF8.self).contains("iRob Lentes"))
+    XCTAssertTrue(String(decoding: pagina, as: UTF8.self).contains("Mis Lentes"))
     let malo = Lentes.compartido.pin == "000000" ? "111111" : "000000"
     let (_, rechazo) = try await URLSession.shared.data(for: peticion("flujo", pin: malo))
     XCTAssertEqual((rechazo as? HTTPURLResponse)?.statusCode, 401)

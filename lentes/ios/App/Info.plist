@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>es</string>
 	<key>CFBundleDisplayName</key>
-	<string>iRob Lentes</string>
+	<string>Mis Lentes</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -31,7 +31,7 @@
 			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>iroblentes</string>
+				<string>mislentes</string>
 			</array>
 		</dict>
 	</array>
@@ -39,7 +39,7 @@
 	<key>MWDAT</key>
 	<dict>
 		<key>AppLinkURLScheme</key>
-		<string>iroblentes://</string>
+		<string>mislentes://</string>
 		<key>MetaAppID</key>
 		<string>0</string>
 		<key>Analytics</key>

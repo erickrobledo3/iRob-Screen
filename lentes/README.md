@@ -1,9 +1,9 @@
-# iRob Lentes
+# Mis Lentes
 
 Mira y maneja tus lentes Ray-Ban Meta desde el PC. La app va en el iPhone; en el PC basta con el navegador.
 
 ```
-Lentes ──Bluetooth──▶ iPhone (iRob Lentes) ──tu red Wi-Fi──▶ navegador del PC
+Lentes ──Bluetooth──▶ iPhone (Mis Lentes) ──tu red Wi-Fi──▶ navegador del PC
 ```
 
 > Versión 0.1, en pruebas. Está comprobada con los lentes simulados de Meta, todavía no con unos reales.
@@ -29,8 +29,8 @@ No puede cambiar el sistema de los lentes ni «Hey Meta», ni apagar la luz que 
 Necesitas un iPhone con iOS 17.2 o posterior, un cable, [iTunes de Apple](https://www.apple.com/itunes/download/win64)
 y la app Meta AI con los lentes ya emparejados.
 
-1. En GitHub, abre **Actions › iRob Lentes**, entra en la última ejecución en verde y descarga **iRob-Lentes** al final de
-   la página (hay que haber iniciado sesión). Extrae el `.zip`: dentro está `iRob-Lentes.ipa`.
+1. En GitHub, abre **Actions › Mis Lentes**, entra en la última ejecución en verde y descarga **Mis-Lentes** al final de
+   la página (hay que haber iniciado sesión). Extrae el `.zip`: dentro está `Mis-Lentes.ipa`.
 2. Instala el `.ipa` con una herramienta como [Sideloadly](https://sideloadly.io) o [SideStore](https://sidestore.io), que
    lo firma con tu Apple ID. Son programas de terceros: si no quieres darles tu cuenta principal, usa otro Apple ID.
 3. En el iPhone: **Ajustes › Privacidad y seguridad › Modo de desarrollador**, y en **General › VPN y gestión de
@@ -42,7 +42,7 @@ Con un Apple ID gratuito la app caduca a los 7 días y hay que instalarla de nue
 
 1. En Meta AI, abre los ajustes de tus lentes y activa el **modo de desarrollador**. Si no aparece, toca cinco veces la
    versión en la información de la app. Una actualización de los lentes puede apagarlo.
-2. Abre iRob Lentes, pulsa **Conectar mis lentes** y apruébalo en Meta AI.
+2. Abre Mis Lentes, pulsa **Conectar mis lentes** y apruébalo en Meta AI.
 3. En el PC, conectado a la misma red, escribe en el navegador la dirección que muestra el iPhone y luego el PIN.
 4. Pulsa **Iniciar video**. La primera vez hay que aceptar la cámara en Meta AI, en el iPhone.
 
