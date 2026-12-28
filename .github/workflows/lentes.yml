@@ -1,4 +1,4 @@
-name: Mis Lentes
+name: iRob Lentes
 
 on:
   push:
@@ -46,12 +46,12 @@ jobs:
           test -f ipa/Payload/Lentes.app/index.html
           ls ipa/Payload/Lentes.app ipa/Payload/Lentes.app/Frameworks
           codesign --force --deep --sign - ipa/Payload/Lentes.app
-          (cd ipa && zip -qry ../Mis-Lentes.ipa Payload)
+          (cd ipa && zip -qry ../iRob-Lentes.ipa Payload)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Mis-Lentes
-          path: lentes/ios/Mis-Lentes.ipa
+          name: iRob-Lentes
+          path: lentes/ios/iRob-Lentes.ipa
 
       - if: failure()
         uses: actions/upload-artifact@v4
