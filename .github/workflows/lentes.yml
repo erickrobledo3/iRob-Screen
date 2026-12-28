@@ -1,4 +1,4 @@
-name: iRob Lentes
+name: iRob Glasses
 
 on:
   push:
@@ -26,8 +26,10 @@ jobs:
       - name: Generar el proyecto
         run: |
           xcodebuild -version
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download//xcodegen.zip
+          echo "a9d4346494aafd1327d0f4c82a424ba3709c88249489851215ac4b8df1e6cb0f  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
 
       - name: Compilar para iPhone
         run: |
@@ -46,12 +48,12 @@ jobs:
           test -f ipa/Payload/Lentes.app/index.html
           ls ipa/Payload/Lentes.app ipa/Payload/Lentes.app/Frameworks
           codesign --force --deep --sign - ipa/Payload/Lentes.app
-          (cd ipa && zip -qry ../iRob-Lentes.ipa Payload)
+          (cd ipa && zip -qry ../iRob-Glasses.ipa Payload)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: iRob-Lentes
-          path: lentes/ios/iRob-Lentes.ipa
+          name: iRob-Glasses
+          path: lentes/ios/iRob-Glasses.ipa
 
       - if: failure()
         uses: actions/upload-artifact@v4
@@ -71,8 +73,10 @@ jobs:
       - name: Generar el proyecto
         run: |
           xcodebuild -version
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download//xcodegen.zip
+          echo "a9d4346494aafd1327d0f4c82a424ba3709c88249489851215ac4b8df1e6cb0f  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
 
       - name: Probar con lentes simulados
         run: |
