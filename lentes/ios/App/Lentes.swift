@@ -172,7 +172,12 @@ final class Lentes: ObservableObject {
     }
 
     ultimoFallo = nil
-    let nueva = try Wearables.shared.createSession(deviceSelector: AutoDeviceSelector(wearables: Wearables.shared))
+    // El selector tarda un momento en encontrar los lentes; sin esperarlo, el SDK dice que no hay ninguno.
+    let selector = AutoDeviceSelector(wearables: Wearables.shared)
+    guard await esperar(10, { selector.activeDevice != nil }) else {
+      throw Fallo("No encuentro los lentes. Ábrelos, póntelos y comprueba que salen conectados en la app Meta AI.")
+    }
+    let nueva = try Wearables.shared.createSession(deviceSelector: selector)
     sesion = nueva
     nueva.statePublisher.listen { [weak self] estado in
       Task { @MainActor in self?.cambioSesion(nueva, estado) }

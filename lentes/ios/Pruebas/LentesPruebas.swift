@@ -40,6 +40,8 @@ final class LentesPruebas: XCTestCase {
     falsos.setBatteryLevel(63)
     try await Task.sleep(nanoseconds: 3_000_000_000)
 
+    print("RESULTADO estado=\(Lentes.compartido.estado())")
+
     // La página se sirve sin PIN; lo demás no.
     let (pagina, _) = try await URLSession.shared.data(from: base)
     XCTAssertTrue(String(decoding: pagina, as: UTF8.self).contains("iRob Glasses"))
