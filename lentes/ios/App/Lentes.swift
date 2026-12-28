@@ -32,6 +32,10 @@ final class Lentes: ObservableObject {
   private var toques: Inputs?
   private var calidad = "media"
   private var fps: UInt = 24
+  private var ahorro = false
+  /// Desde cuándo está la cámara encendida sin que mire ningún PC.
+  private var sinMirar: Date?
+  var esperaAhorro: TimeInterval = 60
   private var ocupado = false
   private var ultimoFallo: String?
 
@@ -75,6 +79,7 @@ final class Lentes: ObservableObject {
     Task { [weak self] in
       while let self {
         self.difundirEstado()
+        self.vigilarAhorro()
         try? await Task.sleep(nanoseconds: 1_000_000_000)
       }
     }
@@ -107,6 +112,11 @@ final class Lentes: ObservableObject {
       if let nueva = orden["calidad"] as? String, ["baja", "media", "alta"].contains(nueva) { calidad = nueva }
       if let nuevos = orden["fps"] as? Int, [2, 7, 15, 24, 30].contains(nuevos) { fps = UInt(nuevos) }
       try await enExclusiva { activar ? try await self.empezarVideo() : try await self.pararVideo() }
+    case "ahorro":
+      ahorro = activar
+      sinMirar = nil
+      // Una cámara ya encendida se reabre con los ajustes nuevos.
+      if camara != nil { try await enExclusiva { try await self.empezarVideo() } }
     case "foto":
       guard let camara, videoEstado == .streaming else { throw Fallo("Inicia el video antes de tomar una foto") }
       guard camara.stream.capturePhoto(format: .jpeg) else { throw Fallo("Los lentes no pudieron tomar la foto") }
@@ -225,8 +235,8 @@ final class Lentes: ObservableObject {
     try await permiso(.camera)
     try await pararVideo()
 
-    let resolucion: StreamingResolution = ["baja": .low, "alta": .high][calidad] ?? .medium
-    let ajustes = StreamConfiguration(videoCodec: .raw, resolution: resolucion, frameRate: fps)
+    let resolucion: StreamingResolution = ahorro ? .low : ["baja": .low, "alta": .high][calidad] ?? .medium
+    let ajustes = StreamConfiguration(videoCodec: .raw, resolution: resolucion, frameRate: ahorro ? 7 : fps)
     guard let nueva = try sesion.addCamera(config: ajustes) else { throw Fallo("No se pudo abrir la cámara") }
     camara = nueva
 
@@ -242,6 +252,17 @@ final class Lentes: ObservableObject {
     }.store(in: fichasVideo)
     videoEstado = .starting
     nueva.stream.start()
+  }
+
+  /// Con el ahorro activado, cierra la sesión si nadie mira: la cámara es lo que más gasta.
+  private func vigilarAhorro() {
+    guard ahorro, camara != nil, servidor.espectadores == 0 else {
+      sinMirar = nil
+      return
+    }
+    let desde = sinMirar ?? Date()
+    sinMirar = desde
+    if Date().timeIntervalSince(desde) >= esperaAhorro { terminar() }
   }
 
   private func cambioVideo(_ de: MWDATCamera.Camera, _ estado: StreamState) {
@@ -380,6 +401,7 @@ final class Lentes: ObservableObject {
       "video": "\(videoEstado)",
       "calidad": calidad,
       "fps": Int(fps),
+      "ahorro": ahorro,
       "movimiento": movimiento != nil,
       "transcripcion": transcripcion != nil,
       "toques": toques != nil,

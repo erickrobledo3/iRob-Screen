@@ -88,6 +88,7 @@ textarea{width:100%;min-height:68px;resize:vertical}
       <input id="archivo" type="file" accept="audio/*" hidden>
     </section>
     <section><h2>Funciones</h2>
+      <div class="interruptor"><span>Ahorro de batería<small>Calidad baja, 7 imágenes/s y cámara apagada tras 1 minuto sin nadie mirando</small></span><button data-funcion="ahorro" aria-label="Ahorro de batería">Activar</button></div>
       <div class="interruptor"><span>Escuchar el micrófono<small>Puede bajar la fluidez del video</small></span><button data-funcion="microfono" aria-label="Micrófono">Activar</button></div>
       <div class="interruptor"><span>Transcribir lo que oyen<small>Experimental</small></span><button data-funcion="transcripcion" aria-label="Transcripción">Activar</button></div>
       <div class="interruptor"><span>Movimiento de la cabeza<small id="giro">Experimental</small></span><button data-funcion="movimiento" aria-label="Movimiento">Activar</button></div>
@@ -270,6 +271,7 @@ function pintar() {
     const si = !!estado[b.dataset.funcion]
     b.textContent = si ? 'Apagar' : 'Activar'; b.className = si ? 'activo' : ''; b.setAttribute('aria-pressed', si)
   }
+  $('calidad').disabled = $('fps').disabled = !!estado.ahorro
   if (!estado.movimiento) $('giro').textContent = 'Experimental'
 }
 

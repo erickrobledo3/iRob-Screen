@@ -19,6 +19,7 @@ Todo empieza apagado y cada función tiene su botón.
 | Altavoz | Dice el texto que escribas o reproduce un archivo de audio |
 | Micrófono | Se oye en el PC |
 | Estado | Batería, temperatura, si los llevas puestos, patillas abiertas |
+| Ahorro de batería | Calidad baja, 7 imágenes por segundo y cámara apagada tras un minuto sin que mire ningún PC |
 | Transcripción, movimiento y toques | Experimentales: dependen de lo que Meta permita en cada modelo. Los toques requieren su aprobación |
 
 No puede cambiar el sistema de los lentes ni «Hey Meta», ni apagar la luz que avisa de que la cámara está activa.

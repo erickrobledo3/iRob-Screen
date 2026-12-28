@@ -25,6 +25,7 @@ const servidor = http.createServer(async (q, r) => {
   if (o.accion === 'video') { estado.video = o.activar ? 'streaming' : 'stopped'; estado.sesion = 'started' }
   if (o.accion === 'foto') difundir('P', cuadros[1])
   if (o.accion === 'microfono') { if (o.activar) estado.microfono = 'Ray-Ban Meta'; else delete estado.microfono }
+  if (o.accion === 'ahorro') estado.ahorro = o.activar
   if (o.accion === 'movimiento') { estado.movimiento = o.activar; setTimeout(() => json('E', {tipo: 'movimiento', orientacion: [0, 0, Math.SQRT1_2, Math.SQRT1_2]}), 50) }
   json('S', estado); r.end('{"ok":true}')
 })
@@ -57,6 +58,8 @@ servidor.listen(0, '0.0.0.0', async () => {
     await p.click('#grabar'); await p.waitForTimeout(3000)
     await p.fill('#texto', 'Hola desde el PC'); await p.click('#hablar')
     await p.click('[data-funcion=movimiento]'); await p.waitForFunction(() => $('giro').textContent.includes('Z 90°'))
+    await p.click('[data-funcion=ahorro]'); await p.waitForFunction(() => $('calidad').disabled && $('fps').disabled)
+    await p.click('[data-funcion=ahorro]'); await p.waitForFunction(() => !$('calidad').disabled)
     await p.click('[data-funcion=toques]'); await p.waitForFunction(() => $('avisos').textContent.includes('aprobación'))
     await p.setInputFiles('#archivo', {name: 'a.mp3', mimeType: 'audio/mpeg', buffer: Buffer.alloc(3e5)})
     await p.waitForFunction(() => $('ritmo').textContent)

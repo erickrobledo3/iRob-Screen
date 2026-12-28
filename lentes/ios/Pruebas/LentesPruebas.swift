@@ -99,11 +99,16 @@ final class LentesPruebas: XCTestCase {
         XCTAssertEqual(r["ok"] as? Bool, true, "\(funcion) \(activar): \(r)")
       }
     }
-    let fin = try await ordenar(["accion": "terminar"])
-    XCTAssertEqual(fin["ok"] as? Bool, true)
-    for _ in 0..<50 where Lentes.compartido.sesionEstado != .stopped { try await Task.sleep(nanoseconds: 100_000_000) }
+    // Con el ahorro activado y nadie mirando (el flujo se cortó arriba), la sesión se cierra sola.
+    bytes.task.cancel()
+    Lentes.compartido.esperaAhorro = 2
+    let ahorro = try await ordenar(["accion": "ahorro", "activar": true])
+    XCTAssertEqual(ahorro["ok"] as? Bool, true, "\(ahorro)")
+    XCTAssertNotEqual(Lentes.compartido.videoEstado, .stopped)
+    for _ in 0..<150 where Lentes.compartido.sesionEstado != .stopped { try await Task.sleep(nanoseconds: 100_000_000) }
     XCTAssertEqual(Lentes.compartido.sesionEstado, .stopped)
     XCTAssertEqual(Lentes.compartido.videoEstado, .stopped)
+    _ = try await ordenar(["accion": "ahorro", "activar": false])
   }
 
   func testBloqueaTrasCincoPinMalos() async throws {
